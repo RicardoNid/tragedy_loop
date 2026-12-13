@@ -1,20 +1,14 @@
-import type {
-  CandidateRelations,
-  CandidateLiteral,
-} from '../../../packages/contracts/src/candidate-relations';
+import type { CandidateRelations } from '../../../packages/contracts/src/candidate-relations';
 import { useState } from 'react';
 
-type Domains = Record<string, string[]>;
 export function SolverRelations({
   relations,
   roster,
-  domains,
-  fixedRules = [],
+  through,
 }: {
   relations?: CandidateRelations;
   roster: { id: string; character: string }[];
-  domains: Domains;
-  fixedRules?: string[];
+  through?: number;
 }) {
   const [showPairs, setShowPairs] = useState(false);
   const places: Record<string, string> = {
@@ -58,39 +52,36 @@ export function SolverRelations({
       (values.length > 1 ? '（' + choices + '）' : choices)
     );
   };
-  const truth = ({ key, value, negated }: CandidateLiteral) => {
-    const domain = domains[key];
-    if (!domain) return;
-    const fixed =
-      key === 'rule' ? fixedRules.includes(value) : domain.length === 1 && domain[0] === value;
-    if (fixed || !domain.includes(value)) return fixed !== !!negated;
+  const supported = (key: string, values: string[]) => {
+    if (key === 'rule' || /^(identity|event|culprit):.+/.test(key)) return true;
+    if (!/^schedule:.+/.test(key)) return false;
+    return values.every((value) => {
+      try {
+        const pair: unknown = JSON.parse(value);
+        return Array.isArray(pair) && pair.length === 2 && pair.every((v) => typeof v === 'string');
+      } catch {
+        return false;
+      }
+    });
   };
-  const observations = (relations?.observations ?? []).flatMap((c) => {
-    const branches = c.alternatives
-      .filter((row) => !row.some((l) => truth(l) === false))
-      .map((row) => row.filter((l) => truth(l) !== true));
-    if (!branches.length || branches.some((row) => !row.length)) return [];
-    const singles = branches.filter((row) => row.length === 1).map((row) => row[0]!);
+  const missing: string[] = [];
+  const observations = (relations?.observations ?? []).flatMap((c, sourceIndex) => {
+    if (through !== undefined && c.observation > through) return [];
+    if (c.alternatives.flat().some((l) => !supported(l.key, [l.value]))) {
+      missing.push('candidateRelations.observations[' + sourceIndex + ']');
+      return [];
+    }
+    const branches = c.alternatives;
+    if (branches.some((row) => !row.length)) return [];
+    // Only same-field positive alternatives fit a single table cell. Do not
+    // simplify branches using candidate marks or discard cross-rule clauses.
+    const literals = branches.flat();
     if (
-      singles.some((l) =>
-        singles.some((r) => r.key === l.key && r.value === l.value && !!r.negated !== !!l.negated),
-      )
+      literals.length &&
+      branches.every((row) => row.length === 1) &&
+      literals.every((l) => !l.negated && l.key !== 'rule' && l.key === literals[0]!.key)
     )
       return [];
-    for (const key of new Set(singles.map((l) => l.key))) {
-      if (
-        key !== 'rule' &&
-        domains[key]?.every((v) =>
-          singles.some((l) => l.key === key && !l.negated && l.value === v),
-        )
-      )
-        return [];
-    }
-    if (branches.every((row) => row.every((l) => l.key === 'rule'))) return [];
-    const keys = new Set(
-      branches.flat().map((l) => (l.key === 'rule' ? 'plot:' + l.value : l.key)),
-    );
-    if (keys.size < 2) return [];
     const terms = new Set(
       branches.map((row) => {
         const term = row
@@ -101,22 +92,46 @@ export function SolverRelations({
         return row.length > 1 && branches.length > 1 ? '（' + term + '）' : term;
       }),
     );
-    return [{ ...c, text: [...terms].sort((a, b) => a.localeCompare(b, 'zh-CN')).join(' 或 ') }];
+    return [
+      {
+        ...c,
+        sourceIndex,
+        text:
+          [...terms].sort((a, b) => a.localeCompare(b, 'zh-CN')).join(' 或 ') || '无可满足的分支',
+      },
+    ];
   });
-  const pairs = relations?.pairs ?? [];
-  const byFact = new Map<string, { title: string; lines: Set<string> }>();
+  const pairs = (relations?.pairs ?? []).flatMap((p, pairIndex) => {
+    if (p.excluded.some((row) => !supported(p.left, row.left) || !supported(p.right, row.right))) {
+      missing.push('candidateRelations.pairs[' + pairIndex + ']');
+      return [];
+    }
+    return [{ ...p, pairIndex }];
+  });
+  const byFact = new Map<string, { title: string; lines: Map<string, number[]> }>();
   for (const row of observations) {
     const title = row.fact + '（公告 ' + row.observation + '）';
-    const group = byFact.get(title) ?? { title, lines: new Set<string>() };
-    group.lines.add(row.text);
+    const group = byFact.get(title) ?? { title, lines: new Map<string, number[]>() };
+    group.lines.set(row.text, [...(group.lines.get(row.text) ?? []), row.sourceIndex]);
     byFact.set(title, group);
   }
   const facts = [...byFact.values()];
   return (
     <section className="solver-relations" aria-label="逻辑关系">
       <h3>解空间逻辑关系</h3>
+      {!!missing.length && (
+        <p>
+          数据缺口：以下原始关系包含未绑定的字段或事件当事人组合，尚未展开：{missing.join('、')}。
+        </p>
+      )}
+      <p>
+        适用公开前缀：{through === undefined ? '接口未提供' : '开局至 #' + through}
+        。只读取原始结构化关系。
+      </p>
       {(observations.length > 0 || pairs.length > 0) && (
-        <p>每条都是当前候选必须满足的条件。各条同时适用。</p>
+        <p>
+          每条都是当前候选必须满足的条件。各条同时适用；“或”表示至少一个分支成立，“并”表示分支内全部条件共同成立。
+        </p>
       )}
       {!observations.length && !pairs.length && (
         <p>{relations ? '当前没有可展示的联合约束。' : '联合约束待判定。'}</p>
@@ -125,8 +140,17 @@ export function SolverRelations({
         <details key={group.title} open={i === facts.length - 1}>
           <summary>{group.title}</summary>
           <ul>
-            {[...group.lines].map((line) => (
-              <li key={line}>{line}</li>
+            {[...group.lines].map(([line, sources]) => (
+              <li key={line}>
+                {line}
+                <details>
+                  <summary>依据与原始关系</summary>
+                  <p>
+                    {sources.map((i) => 'candidateRelations.observations[' + i + ']').join('、')} ·{' '}
+                    {group.title}
+                  </p>
+                </details>
+              </li>
             ))}
           </ul>
         </details>
@@ -143,6 +167,10 @@ export function SolverRelations({
                 <summary>
                   {field(p.left)}与{field(p.right)}
                 </summary>
+                <p>
+                  原始关系：candidateRelations.pairs[{p.pairIndex}
+                  ]。数据缺口：接口未提供逐条推导依据与来源公告；仅能追溯当前公开前缀的互斥投影。
+                </p>
                 <ul>
                   {p.excluded.map((row, i) => (
                     <li key={i}>
@@ -156,20 +184,4 @@ export function SolverRelations({
       )}
     </section>
   );
-}
-
-export function relationDomains(
-  rules: string[],
-  identities: Domains,
-  events: Domains,
-  culprits: Domains,
-): Domains {
-  const domains: Domains = { rule: rules };
-  for (const [kind, fields] of [
-    ['identity', identities],
-    ['event', events],
-    ['culprit', culprits],
-  ] as const)
-    for (const [key, values] of Object.entries(fields)) domains[kind + ':' + key] = values;
-  return domains;
 }

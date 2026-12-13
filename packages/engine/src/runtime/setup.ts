@@ -1,5 +1,5 @@
 import { lifecycle } from './shared-lifecycle.js';
-import { initialRoleViolation, requiredAttribute, culpritRequirement, oppositeSexAttributes } from './setup-rules.js';
+import { initialRoleViolation, requiredAttribute, culpritRequirement } from './setup-rules.js';
 import { officialModules, supportsAnniversary, type Actor, type Board, type CardKind, type GameSetup } from '../../../contracts/src/game.js';
 import { setupSchema } from '../../../contracts/src/validation.js';
 import {
@@ -73,13 +73,17 @@ export function validateSetup(pack: RulePack, setup: GameSetup): Diagnostic[] {
   for (const id of Object.keys(pool))
     pool[id] = Math.min(pool[id]!, pack.identities[id]?.max ?? Infinity);
   const inherentPool = { ...pool };
-  if (setup.x.includes('捏造的秘密') && !setup.characters.some((c) => c.identity === '密钥')) {
+  const selected = new Set([setup.y, ...setup.x]);
+  for (const extra of pack.setupRules.extraIdentity ?? [])
+    if (selected.has(extra.plot) && !setup.characters.some((c) => c.identity === extra.unlessIdentity)) {
     if (!setup.secretAddition || pool[setup.secretAddition])
       fail(
         'invalid-secret-addition',
         'secretAddition',
         'Choose an absent killer, brain or causal fragment identity.',
       );
+    else if (!extra.choices.includes(setup.secretAddition))
+      fail('invalid-secret-addition', 'secretAddition', 'Identity is not in the native additional allocation choices.');
     else pool[setup.secretAddition] = 1;
   }
   if (
@@ -125,32 +129,35 @@ export function validateSetup(pack: RulePack, setup: GameSetup): Diagnostic[] {
         path,
         `Untranslated or unknown reverse identity: ${c.reverseIdentity}`,
       );
-    if (c.character === '临时工？')
+    const construction = def?.construction;
+    if (construction?.replacementOnly)
       fail('invalid-setup-card', path, 'Replacement card cannot be assigned at setup.');
-    if (c.character === '手下' && c.initialArea && !BOARDS.includes(c.initialArea as Board))
+    if (construction?.initialArea === 'any-board' && c.initialArea && !BOARDS.includes(c.initialArea as Board))
       fail('invalid-initial-area', path, 'Henchman can only start on a board.');
     if (
       def &&
-      c.character !== '手下' &&
+      construction?.initialArea !== 'any-board' &&
       (def.initial.length > 1
         ? !c.initialArea
         : c.initialArea && !def.initial.includes(c.initialArea))
     )
       fail('invalid-initial-area', path, 'Initial area must match the character definition.');
-    if (c.initialArea && c.character !== '手下' && !def?.initial.includes(c.initialArea))
+    if (c.initialArea && construction?.initialArea !== 'any-board' && !def?.initial.includes(c.initialArea))
       fail('invalid-initial-area', path, 'Invalid initial area.');
-    if (
-      c.character === '转校生' &&
-      (!Number.isInteger(c.enterDay) || c.enterDay! < 1 || c.enterDay! > setup.days)
-    )
-      fail('missing-enter-day', path, 'Transfer student requires an arrival day.');
-    if (
-      c.character === '神灵' &&
-      (!Number.isInteger(c.enterLoop) || c.enterLoop! < 1 || c.enterLoop! > setup.loops)
-    )
-      fail('missing-enter-loop', path, 'Divinity requires an arrival loop.');
-    if (c.character === '仙人' && (!Number.isSafeInteger(c.x) || c.x! < 0))
-      fail('missing-x', path, 'Immortal requires a nonnegative X.');
+    const arrival = construction?.arrival;
+    if (arrival) {
+      const value = c[arrival.parameter];
+      if (!Number.isInteger(value) || value! < 1 || value! > setup[arrival.maximum])
+        fail(arrival.parameter === 'enterDay' ? 'missing-enter-day' : 'missing-enter-loop', path,
+          'Arrival parameter must be within the native configuration range.');
+    }
+    const parameter = construction?.parameter;
+    if (parameter) {
+      const value = c[parameter.key];
+      if (!Number.isSafeInteger(value) || value! < parameter.minimum ||
+        (parameter.maximum !== undefined && value! > parameter.maximum))
+        fail('missing-x', path, 'Numeric parameter must be within the native configuration range.');
+    }
     if (def?.abilityArea && !BOARDS.includes(c[def.abilityArea.publicMarker]!))
       fail('missing-territory', path, 'Boss requires a territory.');
     const violation = initialRoleViolation(pack, setup.y, c.character, c.identity, c.reverseIdentity);
@@ -159,12 +166,11 @@ export function validateSetup(pack: RulePack, setup: GameSetup): Diagnostic[] {
       'sister-ignore': 'Little sister cannot have a goodwill-refusing initial identity.',
       'required-attribute': 'Key person must have the girl attribute.',
     }[violation]);
-    if (c.character === '局外人') {
+    if (construction?.allocation === 'outside-selected-pool') {
       if (
         inherentPool[c.identity] ||
-        c.identity === '平民' ||
-        c.identity === '因果残片' ||
-        c.reverseIdentity ||
+        construction.forbiddenIdentities?.includes(c.identity) ||
+        (construction.singleFaceOnly && c.reverseIdentity) ||
         pairs.some((p) => p.split('/').includes(c.identity))
       )
         fail(
@@ -172,7 +178,7 @@ export function validateSetup(pack: RulePack, setup: GameSetup): Diagnostic[] {
           path,
           'Outsider must use a fixed module identity absent from both sides of selected rules.',
         );
-    } else if (c.character === '模仿犯') {
+    } else if (construction?.allocation === 'copy-other') {
       const copied = setup.characters.find((t) => t.id === c.copiedFrom && t.id !== c.id);
       if (!copied || copied.identity !== c.identity || copied.reverseIdentity !== c.reverseIdentity)
         fail(
@@ -201,7 +207,7 @@ export function validateSetup(pack: RulePack, setup: GameSetup): Diagnostic[] {
       'Paired identities must be allocated whole, with exact front/reverse pairing.',
     );
   for (const identity of new Set([...Object.keys(pool), ...Object.keys(actual)])) {
-    if (identity === '平民') continue;
+    if (identity === pack.setupRules.civilian) continue;
     const n = actual[identity] ?? 0,
       required = pool[identity] ?? 0;
     if (identity === pack.setupRules.optionalQuota && n <= required) continue;
@@ -242,38 +248,36 @@ export function validateSetup(pack: RulePack, setup: GameSetup): Diagnostic[] {
         `incidents.${culprit}`,
         'Only actual serial murders can share a character culprit.',
       );
-  for (const c of setup.characters)
-    if (c.character === '临时工' && ids.has(`${c.id}_replacement`))
+  for (const c of setup.characters) {
+    const replacement = pack.characters[c.character]?.construction?.replacement;
+    if (replacement && ids.has(c.id + replacement.idSuffix))
       fail('reserved-id', `characters.${c.id}`, 'Replacement character ID is reserved.');
-  if (setup.x.includes('灭亡讴歌') && !setup.incidents.some((i) => i.name === '自杀'))
-    fail('required-incident', 'incidents', 'This rule requires suicide.');
-  if (
-    setup.x.includes('疯狂的真相') &&
-    (!setup.characters.some((c) => c.character === '情报商') ||
-      !setup.alternateY ||
-      pack.plots[setup.alternateY]?.type !== 'Y' ||
-      setup.alternateY === setup.y)
-  )
-    fail(
-      'missing-alternate-y',
-      'alternateY',
-      'Mad truth requires an informant and another configured Y loss condition.',
-    );
+  }
+  for (const required of pack.setupRules.requirements ?? []) {
+    if (!selected.has(required.plot)) continue;
+    if (required.incident && !setup.incidents.some(i => i.name === required.incident))
+      fail('required-incident', 'incidents', 'This plot requires incident: ' + required.incident);
+    if ((required.character && !setup.characters.some(c => c.character === required.character)) ||
+      (required.alternateY && (!setup.alternateY || pack.plots[setup.alternateY]?.type !== 'Y' || setup.alternateY === setup.y)))
+      fail('missing-alternate-y', 'alternateY', 'Native plot requirements for character/alternate Y were not met.');
+  }
   for (const c of setup.characters) {
     const attr = requiredAttribute(pack,setup.y,setup.x,c.character,c.identity);
     if (attr && !pack.characters[c.character]?.attributes.includes(attr))
       fail('required-attribute', `characters.${c.id}`, `${c.identity} requires the ${attr} attribute.`);
   }
-  if (setup.y === '高贵的血族') {
+  for (const rule of pack.setupRules.oppositeAttributes ?? []) if (selected.has(rule.plot)) {
     const keys = setup.characters.filter(
-      (c) => c.identity === '关键人物' && c.character !== '局外人',
+      (c) => c.identity === rule.identities[0] && !rule.except.includes(c.character),
     );
     const vampires = setup.characters.filter(
-      (c) => c.identity === '吸血鬼' && c.character !== '局外人',
+      (c) => c.identity === rule.identities[1] && !rule.except.includes(c.character),
     );
     for (const a of keys)
       for (const b of vampires) {
-        if (!oppositeSexAttributes(pack,a.character,b.character))
+        const tags = (name: string, group: string[]) => group.some(t => pack.characters[name]?.attributes.includes(t));
+        if (!((tags(a.character, rule.groups[0]) && tags(b.character, rule.groups[1])) ||
+          (tags(a.character, rule.groups[1]) && tags(b.character, rule.groups[0]))))
           fail(
             'opposite-sex-required',
             'characters',
@@ -282,8 +286,10 @@ export function validateSetup(pack: RulePack, setup: GameSetup): Diagnostic[] {
       }
   }
   if (pack.anniversary) {
+    const conversion = pack.setupRules.anniversaryConversion;
     const fragment = setup.characters.find((c) => c.id === setup.anniversaryFragment);
-    if (!fragment || fragment.identity !== '平民')
+    if (!conversion || ((setup.anniversaryFragment !== undefined || setup.characters.some(c => c.identity === conversion.from)) &&
+        fragment?.identity !== conversion.from))
       fail(
         'missing-anniversary-fragment',
         'anniversaryFragment',
@@ -336,12 +342,12 @@ export function initialState(pack: RulePack, setup: GameSetup): EngineState {
   for (const c of setup.characters) {
     const def = pack.characters[c.character]!;
     const initialArea = c.initialArea ?? def.initial[0] ?? 'hospital';
-    const initialIdentity = setup.anniversaryFragment === c.id ? '因果残片' : c.identity;
+    const initialIdentity = setup.anniversaryFragment === c.id ? pack.setupRules.anniversaryConversion!.to : c.identity;
     characters[c.id] = {
       id: c.id,
       character: c.character,
       initialIdentity,
-      identity: c.character === '临时工' ? '平民' : initialIdentity,
+      identity: def.fixedIdentity ?? initialIdentity,
       initialArea,
       area: initialArea,
       status: c.enterDay || (c.enterLoop ?? 1) > 1 ? 'absent' : 'alive',
@@ -353,24 +359,26 @@ export function initialState(pack: RulePack, setup: GameSetup): EngineState {
       revealed: false,
     };
   }
-  const parttimer = setup.characters.find((c) => c.character === '临时工');
-  if (parttimer) {
-    const id = `${parttimer.id}_replacement`;
+  for (const original of setup.characters) {
+    const replacement = pack.characters[original.character]?.construction?.replacement;
+    if (!replacement) continue;
+    const id = original.id + replacement.idSuffix;
     if (characters[id]) throw new Error('Reserved replacement character identifier.');
-    const def = pack.characters['临时工？']!;
+    const def = pack.characters[replacement.character]!;
+    const allocated = characters[original.id]!.initialIdentity;
     characters[id] = {
       id,
-      character: '临时工？',
-      initialIdentity: parttimer.identity,
-      identity: parttimer.identity,
-      initialArea: 'city',
-      area: 'city',
+      character: replacement.character,
+      initialIdentity: allocated,
+      identity: allocated,
+      initialArea: replacement.area,
+      area: replacement.area,
       status: 'absent',
       counters: zeroCounters(),
       flags: {},
       forbidden: [],
       attributes: [...def.attributes],
-      paranoiaLimit: 3,
+      paranoiaLimit: replacement.paranoiaLimit,
       revealed: false,
     };
   }

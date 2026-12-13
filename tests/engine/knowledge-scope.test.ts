@@ -675,7 +675,11 @@ test('declared alien kill skips the cause search; actual death, failure, and mis
       data: Observation['data'],
       timing: Observation['phase'] = phase,
     ) => {
-      k.append([observation(type, data, timing, n + 1)], n, n + 1);
+      const report = observation(type, data, timing, n + 1);
+      if (type === 'boundary' && timing === 'incident') report.completion = {
+        scope: 'window', loop: 1, day: 1, phase: 'protagonist-abilities', interrupted: false,
+      };
+      k.append([report], n, n + 1);
       n++;
       return k.snapshot();
     };
@@ -1159,6 +1163,7 @@ test('ordinary card reports only advance the board; a closed blocked goodwill wi
       'mastermind-abilities',
       3,
     );
+    boundary.completion = { scope: 'window', loop: 1, day: 1, phase: 'card-resolution', interrupted: false };
     k.append([boundary], 2, 2);
     const closed = k.snapshot();
     assert.equal(closed.identities[actor.id]?.includes('时间旅者'), !blocked);

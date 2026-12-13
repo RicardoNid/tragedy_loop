@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>惨剧轮回 · 逐步行动求解器实现方案</title>
+<style>
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:#f7f5ef;color:#252a27;font:16px/1.8 "Microsoft YaHei",system-ui,sans-serif}main{max-width:980px;margin:auto;padding:42px 34px 64px}header{border-top:6px solid #14665a;padding:24px 0 14px}h1,h2,h3{line-height:1.35;text-wrap:balance}h1{font-size:clamp(28px,5vw,46px);margin:.2em 0}h2{font-size:26px;margin:0 0 14px}h3{font-size:19px;margin:22px 0 8px;color:#18574b}p,ul,ol{margin:9px 0}li+li{margin-top:6px}a{color:#105e52;text-underline-offset:.18em;overflow-wrap:anywhere}nav{display:flex;gap:8px 22px;flex-wrap:wrap;padding:12px 0 20px}section{border-top:1px solid #c8cdc3;padding:26px 0 20px}header p{max-width:49em}.note{border-left:4px solid #b37936;background:#fffaf0;padding:10px 16px}.stages{padding-left:1.6em}.stages li{padding-left:.35em}table{width:100%;border-collapse:collapse;background:#fffefa;margin:14px 0}td,th{text-align:left;vertical-align:top;border-bottom:1px solid #d6d9ce;padding:10px 12px}th{background:#e4eee8;color:#164d40}tbody th{background:#f0f3eb;width:21%}code{font-family:Consolas,monospace;overflow-wrap:anywhere}footer{color:#4e5951}small{color:#516459}@media(max-width:600px){main{padding:20px 14px 44px}td,th{padding:8px 6px}body{font-size:15px}ol,ul{padding-left:1.45em}}@media print{body{background:white;font-size:10pt}main{max-width:none;padding:0}nav{display:none}h2,h3{break-after:avoid}tr{break-inside:avoid}a{color:inherit}}
+</style>
+</head>
+<body><main>
+<header><small>实现方案 · 2026 年 11 月 27 日</small>
+<h1>惨剧轮回步骤求解器实现方案</h1>
+<p>求解器在每个需要选择的时点，为当前玩家推荐一步合法行动。剧作家和主人公都以赢下整局为目标。首版先支持 FS-01G 的剧作家，再扩展到 BTX-03G 和主人公一方。</p></header>
+<nav aria-label="方案目录"><a href="#turn">对局流程</a><a href="#search">求解方法</a><a href="#knowledge">已有求解器的用途</a><a href="#order">实施顺序</a><a href="#requirements">工作拆分</a><a href="#release">验收标准</a></nav>
+<section id="turn"><h2>对局流程</h2>
+<p>规则内核从当前盘面向前结算。结果唯一时自动推进；遇到选择时停下，确定由谁决定、有哪些合法行动。步骤求解器比较这些行动，给出一条可以直接采用的建议，包括是否发动能力、目标、顺序或出牌组合。按规则必须同时提交的选择一起计算。</p>
+<p>玩家可以采纳建议，也可以改选。系统只按实际提交更新盘面，并记录各座位收到的公告。轮回重置时，盘面按规则恢复，各玩家保留已经合法获知的信息。</p></section>
+<section id="search"><h2>求解方法</h2>
+<p>首版复用已有规则内核模拟对局，按<strong>整局胜率</strong>比较行动。双方使用同一套规则，但每位玩家在模拟中只能依据自己当时知道的信息做决定。</p>
+<ol>
+<li><strong>建立可能的局面。</strong>剧作家知道剧本，仍要考虑对手的暗牌。主人公还要考虑秘密身份和事件当事人。程序从符合模组规则的局面中抽取一批，用该座位的已知记录核对；新信息出现后再调整或补充。剧本编号只用于建局和验收。</li>
+<li><strong>比较行动。</strong>先在同一批局面上给各行动相同的试算次数，记录打到终局的胜负，作为比较标准。再用树搜索把更多计算分配给有希望的行动和可能改变结果的反制。非末轮失败后继续模拟，使本轮取得的情报能影响后续选择。</li>
+<li><strong>区分确定答案和估计。</strong>对剩余选择很少的残局，检查所有相容的秘密和合法回应。能确认某步保证整局获胜时优先推荐；其余情况按估计胜率选择。测试版允许放宽计算时间，到时返回已比较过的最佳行动。若尚未完成比较，返回合法备选并记入测试报告。</li>
+</ol>
+<p><strong>队友和对手。</strong>默认真人队友熟悉规则、能发现直接威胁，对手会寻找有效反制。允许讨论时，只有实际传达的消息和约定才影响判断；禁止讨论时，各座位分别行动。约定可以改变对队友行动的预期，实际出牌仍以提交为准。</p>
+<p><strong>学习模型。</strong>首版采用规则模拟、抽样和搜索。如果测试显示时间主要花在无关行动上，再考虑训练模型为行动排序；如果经常低估跨轮影响，再考虑用模型估计后续胜率。两种改进都要在未参与训练的剧本上与原方法比较。</p></section>
+<section id="knowledge"><h2>用已有求解器判断主人公能推断什么</h2>
+<p>剧作家选招时，除了判断规则效果，还要估计这步会向主人公透露多少信息。复用解空间求解器1，可以检查公开记录已经排除了哪些解释，还有哪些身份、规则和事件组合说得通。真人是否会注意到线索，仍由模拟玩家行动的程序估计。</p>
+<p><strong>先验证，再用于选招。</strong>从可重放的对局中选取关键时点，让求解器1读取公开开局和截至当时的公告，与按规则独立核定的答案比较。若有偏差，要定位第一处差异、对应的结算时点，以及具体多留或错删了哪种组合。</p>
+<p>在已验证的范围内，用这些结论缩小模拟范围。公告尚未发完或结论仍未确定时，保留可能的解释。推演某一座位的回应时，再考虑该座位依法获得的私有信息。剧作家接触不到的私聊和暗牌继续作为未知信息处理。</p></section>
+<section id="order"><h2>实施顺序</h2>
+<table><thead><tr><th>阶段</th><th>交付范围</th></tr></thead><tbody>
+<tr><th>1 · FS-01G 剧作家</th><td>采用三轮三日版。打通整局裁定、一步建议和真人改选。用重播交叉验证求解器1 对主人公公开信息的判断。</td></tr>
+<tr><th>2 · BTX-03G 剧作家</th><td>先验五轮版，再验四轮版，两版均为每轮五日。覆盖事件目标、轮回结束的失败条件和最终决战。</td></tr>
+<tr><th>3 · 主人公</th><td>先 FS-01G，再 BTX-03G。为当前有选择权的座位给出建议，覆盖允许讨论、禁止讨论和跨轮记忆。</td></tr>
+<tr><th>4 · 扩展模组</th><td>先用两个验收剧本以外的合法剧本检验通用性，再扩至完整 FS、BTX 和其他模组。AHR 与 LL 暂缓。</td></tr>
+</tbody></table></section>
+<section id="requirements"><h2>每项工作的目标与验收标准</h2>
+<p>以下标准按当前阶段的剧本逐项验收。只有实际结果达到本项标准，才能记为通过。</p>
+<p><strong>R1 直接接入已有规则引擎。</strong>第一阶段用 FS-01G 重播核对剧作家的选择和结算。<strong>R2 复用引擎和解空间求解器 1、3。</strong>引擎提供盘面与公告，两台求解器分别推断公开证据能说明什么。接入时需按座位筛选输入，只加入该玩家实际获得的私有信息和讨论记录。特别要核对手牌状态，防止把整队可供程序读取的数据直接交给某一位主人公。</p>
+<table><thead><tr><th scope="col">工作项</th><th scope="col">工作目标</th><th scope="col">验收标准</th></tr></thead><tbody>
+<tr><th scope="row">R1　规则推进</th><td>在必须由玩家决定时停下，告诉他可以做什么。</td><td>用已核定的对局记录重播。每个选择点的选择者、合法行动和结算顺序均与记录一致；结果唯一时自动推进。单独试走其他行动后，原盘面保持不变。</td></tr>
+<tr><th scope="row">R2　玩家视角</th><td>还原每个座位在指定时刻已经看见、听见和可以推断的信息。</td><td>分别核对公开公告、私有信息和合法讨论的接收者。用同一公开记录测试求解器1，两者分别与按规则核定的答案相符。公告尚未发完时，不能把暂时没出现的结果当作排除依据。</td></tr>
+<tr><th scope="row">R3　可能局面</th><td>为当前玩家看不到的身份和暗牌准备多种合理解释，供程序试算。</td><td>每种保留的解释都能从合法开局重现该座位所见的记录。增加一条能排除旧解释的公告后，该解释应退出。抽到的局面全部不符时，能重新抽取或标明尚未找到。</td></tr>
+<tr><th scope="row">R4　玩家行动</th><td>让模拟中的队友和对手按各自掌握的信息回应，考虑直接威胁和已约定的配合。</td><td>在固定测试设置下，换掉某座位看不到的秘密，其行动建议应相同。分别测试未讨论和已合法约定的同一配合，只有实际听到约定的座位可以据此调整选择。</td></tr>
+<tr><th scope="row">R5　整局模拟</th><td>用同一把尺子估计各个合法行动对整局胜负的影响。</td><td>在同一批可能局面中给各行动相同试打次数，记录终局胜负。非末轮失败后继续到整局结束。固定随机起点和计算次数重跑，每项行动的胜场与局数一致。</td></tr>
+<tr><th scope="row">R6　残局核算</th><td>在能查清所有后续走法的局面中，找出可以保证获胜的行动。</td><td>有唯一胜着时必须命中；有多个胜着时，建议须属于预先核定的答案范围。加上一条能让原走法落败的合法反制后，应撤销必胜判断。</td></tr>
+<tr><th scope="row">R7　搜索改进</th><td>把更多试算机会用在有希望的行动和关键反制上，检验建议是否比平均分配次数更好。</td><td>用相同计算量与 R5 对照，分别报告关键题命中数及对未参与调试的对手的整局成绩。已核定的唯一胜着仍须全部命中；对抗结果不足以说明提升时，结论标为“提升未证实”。</td></tr>
+<tr><th scope="row">R8　限时返回</th><td>在可配置的时间内给出当前可执行的一步。</td><td>在首次比较前到时，应返回合法备选并记录原因；比较完成后到时，应返回已得出的最佳行动。若计算期间盘面已变，旧建议不能提交。</td></tr>
+<tr><th scope="row">R9　实际操作</th><td>让玩家能直接采用建议或自行改选，并从真实选择继续游戏。</td><td>双击本地测试页走一局，分别执行采纳、改选和重复提交。每次只按实际选择推进一次。重播后，行动、公告和盘面与原局一致。</td></tr>
+<tr><th scope="row">R10　评测记录</th><td>让另一位验收者能独立复验结果，并找出错误最早出现在哪里。</td><td>凭保存的剧本、座位、讨论条件、对局记录和计算设置可复现结果。报告并列列出规则预期、求解器1 的答案；若有差异，指出首个时点和具体解释。自动检查、整局成绩及人工验收分别记录。</td></tr>
+</tbody></table></section>
+<section id="release"><h2 id="scenarios">验收标准</h2>
+<ul><li><strong>规则结算正确。</strong>FS-01G 检查事件触发门槛、事件与日末能力的区别、轮回重置及两方胜利。BTX-03G 检查事件目标、身份能力、轮回结束条件与最终决战。两个剧本都要保留双方获胜的重播。</li>
+<li><strong>信息使用正确。</strong>在固定随机起点和计算量下，只改变某座位看不到的秘密，该座位的建议应一致。当新公告确实排除了原先的解释，求解器应能更新判断。分别验证公开公告、私有信息、未完成的结算和合法讨论。</li>
+<li><strong>建议经得起核对。</strong>有唯一胜着时必须选对，有多个胜着时接受其中任一。覆盖发动、跳过、强制选目标和整组出牌。普通局面用完整对抗评估，分别报告默认真人队友和全座位强搜索的成绩，并更换未参与调试的对手复验。</li>
+<li><strong>结果可以复现。</strong>按同一记录重播，选择者、公告、盘面与胜负应逐步一致。报告列明胜负局数、胜率估计范围、耗时与超时备选次数。测试版先积累数据，后续再统一制定效率标准。页面自动检查和人工走局分别记录，人工确认前标记“待人类验收”。</li></ul>
+<details><summary>工程入口与回归检查</summary><p>复用 TypeScript 正向规则内核、官方规则内容及各座位的输入输出契约。规则定义保持一份，模拟、实际提交和重播共用同一套结算。运行 <code>pnpm check:rules</code>、<code>pnpm check:engine</code> 及本阶段的策略、重播和页面测试，分别记录结果。</p>
+<p><a href="../../packages/engine/src/index.ts">规则内核</a> · <a href="../../packages/contracts/src/game.ts">玩家视图</a> · <a href="../../packages/contracts/src/knowledge.ts">解空间求解器</a> · <a href="../../tests/engine/fixtures/official-scenarios.json">FS 剧本配置</a> · <a href="../../products/engine/tutorials/sources/base-game.jsonc">剧本材料</a> · <a href="../../facts/README.md">规则资料入口</a></p></details>
+</section></main></body></html>

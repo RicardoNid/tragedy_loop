@@ -1,0 +1,285 @@
+{
+  "schema": "solver4-compound-fixtures/1",
+  "observer": "protagonists",
+  "scenarios": [
+    {
+      "id": "H",
+      "module": "BTX",
+      "anniversary": false,
+      "ruleDigest": "c345aa53446f835b0bf9b4319ee33a1d57a37b183e11e63c23c2f4e895e3354e",
+      "loops": 2,
+      "days": 3,
+      "entry": {"sequence":24,"loop":1,"day":1,"phase":"incident","type":"boundary","data":{"phase":"incident","captain":"p0"},"completion":{"scope":"window","loop":1,"day":1,"phase":"protagonist-abilities","interrupted":false}},
+      "boards": {"hospital":1,"shrine":0,"city":0,"school":0},
+      "incidents": [{"day":1,"name":"医院事故","culprit":"b"}],
+      "characters": [
+        {"id":"a","character":"医生","area":"hospital","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},
+        {"id":"b","character":"住院患者","area":"hospital","status":"alive","counters":{"goodwill":0,"paranoia":2,"intrigue":0,"guard":0,"hope":0,"despair":0}},
+        {"id":"c","character":"男学生","area":"school","status":"alive","counters":{"goodwill":0,"paranoia":1,"intrigue":0,"guard":0,"hope":0,"despair":0}}
+      ],
+      "candidates": [
+        {"id":"P1","y":"巨大定时炸弹X","x":["恋爱风景线","因果线"],"allocation":{"a":"求爱者","b":"心上人","c":"魔女"}},
+        {"id":"P2","y":"巨大定时炸弹X","x":["恋爱风景线","因果线"],"allocation":{"a":"心上人","b":"求爱者","c":"魔女"}},
+        {"id":"P3","y":"巨大定时炸弹X","x":["恋爱风景线","因果线"],"allocation":{"a":"求爱者","b":"魔女","c":"心上人"}},
+        {"id":"P4","y":"巨大定时炸弹X","x":["恋爱风景线","因果线"],"allocation":{"a":"心上人","b":"魔女","c":"求爱者"}},
+        {"id":"P5","y":"巨大定时炸弹X","x":["恋爱风景线","因果线"],"allocation":{"a":"魔女","b":"求爱者","c":"心上人"}},
+        {"id":"P6","y":"巨大定时炸弹X","x":["恋爱风景线","因果线"],"allocation":{"a":"魔女","b":"心上人","c":"求爱者"}}
+      ],
+      "cases": [
+        {"id":"H1","historyAfterEntry":[{"sequence":25,"loop":1,"day":1,"phase":"incident","type":"incident","data":{"day":1,"name":"医院事故","occurred":true}},{"sequence":26,"loop":1,"day":1,"phase":"incident","type":"character","data":{"character":"a","area":"hospital","status":"dead","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousGroup":26,"simultaneousSize":2},{"sequence":27,"loop":1,"day":1,"phase":"incident","type":"character","data":{"character":"b","area":"hospital","status":"dead","counters":{"goodwill":0,"paranoia":2,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousGroup":26,"simultaneousSize":2},{"sequence":28,"loop":1,"day":1,"phase":"incident","type":"declaration","data":{"incidentCompleted":true}},{"sequence":29,"loop":1,"day":1,"phase":"captain-change","type":"boundary","data":{"phase":"captain-change","captain":"p0"},"completion":{"scope":"window","loop":1,"day":1,"phase":"incident","interrupted":false}}],"expected":{"status":"EXACT","retainedIds":["P1","P2"],"interrupted":false,"explanations":[["P1","医院内两人同批死亡。配对双方均死亡，无存活对象。"],["P2","医院内两人同批死亡。配对双方均死亡，无存活对象。"]]}},
+        {"id":"H2","historyAfterEntry":[{"sequence":25,"loop":1,"day":1,"phase":"incident","type":"incident","data":{"day":1,"name":"医院事故","occurred":true}},{"sequence":26,"loop":1,"day":1,"phase":"incident","type":"character","data":{"character":"a","area":"hospital","status":"dead","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousGroup":26,"simultaneousSize":2},{"sequence":27,"loop":1,"day":1,"phase":"incident","type":"character","data":{"character":"b","area":"hospital","status":"dead","counters":{"goodwill":0,"paranoia":2,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousGroup":26,"simultaneousSize":2},{"sequence":28,"loop":1,"day":1,"phase":"incident","type":"character","data":{"character":"c","area":"school","status":"alive","counters":{"goodwill":0,"paranoia":7,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousSize":1},{"sequence":29,"loop":1,"day":1,"phase":"incident","type":"declaration","data":{"incidentCompleted":true}},{"sequence":30,"loop":1,"day":1,"phase":"captain-change","type":"boundary","data":{"phase":"captain-change","captain":"p0"},"completion":{"scope":"window","loop":1,"day":1,"phase":"incident","interrupted":false}}],"expected":{"status":"EXACT","retainedIds":["P3","P4","P5","P6"],"interrupted":false,"explanations":[["P3","医院内两人同批死亡。a 死亡，存活的 c 在下一批不安加 6。"],["P4","医院内两人同批死亡。a 死亡，存活的 c 在下一批不安加 6。"],["P5","医院内两人同批死亡。b 死亡，存活的 c 在下一批不安加 6。"],["P6","医院内两人同批死亡。b 死亡，存活的 c 在下一批不安加 6。"]]}},
+        {"id":"H3","historyAfterEntry":[{"sequence":25,"loop":1,"day":1,"phase":"incident","type":"incident","data":{"day":1,"name":"医院事故","occurred":true}},{"sequence":26,"loop":1,"day":1,"phase":"incident","type":"character","data":{"character":"b","area":"hospital","status":"dead","counters":{"goodwill":0,"paranoia":2,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousGroup":26,"simultaneousSize":2},{"sequence":27,"loop":1,"day":1,"phase":"incident","type":"character","data":{"character":"a","area":"hospital","status":"dead","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousGroup":26,"simultaneousSize":2},{"sequence":28,"loop":1,"day":1,"phase":"incident","type":"character","data":{"character":"c","area":"school","status":"alive","counters":{"goodwill":0,"paranoia":7,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousSize":1},{"sequence":29,"loop":1,"day":1,"phase":"incident","type":"declaration","data":{"incidentCompleted":true}},{"sequence":30,"loop":1,"day":1,"phase":"captain-change","type":"boundary","data":{"phase":"captain-change","captain":"p0"},"completion":{"scope":"window","loop":1,"day":1,"phase":"incident","interrupted":false}}],"expected":{"status":"EXACT","retainedIds":["P3","P4","P5","P6"],"interrupted":false,"explanations":[["P3","医院内两人同批死亡。a 死亡，存活的 c 在下一批不安加 6。"],["P4","医院内两人同批死亡。a 死亡，存活的 c 在下一批不安加 6。"],["P5","医院内两人同批死亡。b 死亡，存活的 c 在下一批不安加 6。"],["P6","医院内两人同批死亡。b 死亡，存活的 c 在下一批不安加 6。"]]}},
+        {"id":"H4","historyAfterEntry":[{"sequence":25,"loop":1,"day":1,"phase":"incident","type":"incident","data":{"day":1,"name":"医院事故","occurred":true}},{"sequence":26,"loop":1,"day":1,"phase":"incident","type":"character","data":{"character":"a","area":"hospital","status":"dead","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousGroup":26,"simultaneousSize":2}],"expected":{"status":"PARTIAL_GROUP","retainedIds":["P1","P2","P3","P4","P5","P6"],"committedGroups":1}},
+        {"id":"H5","historyAfterEntry":[{"sequence":25,"loop":1,"day":1,"phase":"incident","type":"incident","data":{"day":1,"name":"医院事故","occurred":true}},{"sequence":26,"loop":1,"day":1,"phase":"incident","type":"character","data":{"character":"a","area":"hospital","status":"dead","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousGroup":26,"simultaneousSize":2},{"sequence":27,"loop":1,"day":1,"phase":"incident","type":"character","data":{"character":"b","area":"hospital","status":"dead","counters":{"goodwill":0,"paranoia":2,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousGroup":26,"simultaneousSize":2}],"expected":{"status":"OPEN","retainedIds":["P1","P2","P3","P4","P5","P6"],"committedGroups":2}},
+        {"id":"H6","historyAfterEntry":[{"sequence":25,"loop":1,"day":1,"phase":"incident","type":"incident","data":{"day":1,"name":"医院事故","occurred":true}},{"sequence":26,"loop":1,"day":1,"phase":"incident","type":"character","data":{"character":"a","area":"hospital","status":"dead","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousSize":1},{"sequence":27,"loop":1,"day":1,"phase":"incident","type":"character","data":{"character":"b","area":"hospital","status":"dead","counters":{"goodwill":0,"paranoia":2,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousSize":1},{"sequence":28,"loop":1,"day":1,"phase":"incident","type":"character","data":{"character":"c","area":"school","status":"alive","counters":{"goodwill":0,"paranoia":7,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousSize":1},{"sequence":29,"loop":1,"day":1,"phase":"incident","type":"declaration","data":{"incidentCompleted":true}},{"sequence":30,"loop":1,"day":1,"phase":"captain-change","type":"boundary","data":{"phase":"captain-change","captain":"p0"},"completion":{"scope":"window","loop":1,"day":1,"phase":"incident","interrupted":false}}],"expected":{"status":"NO_SOLUTION","retainedIds":[],"firstEmpty":"G2"}},
+        {"id":"H7","historyAfterEntry":[{"sequence":25,"loop":1,"day":1,"phase":"incident","type":"incident","data":{"day":1,"name":"医院事故","occurred":true}},{"sequence":26,"loop":1,"day":1,"phase":"incident","type":"character","data":{"character":"a","area":"hospital","status":"dead","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousGroup":26,"simultaneousSize":3},{"sequence":27,"loop":1,"day":1,"phase":"incident","type":"character","data":{"character":"b","area":"hospital","status":"dead","counters":{"goodwill":0,"paranoia":2,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousGroup":26,"simultaneousSize":3},{"sequence":28,"loop":1,"day":1,"phase":"incident","type":"character","data":{"character":"c","area":"school","status":"alive","counters":{"goodwill":0,"paranoia":7,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousSize":3,"simultaneousGroup":26},{"sequence":29,"loop":1,"day":1,"phase":"incident","type":"declaration","data":{"incidentCompleted":true}},{"sequence":30,"loop":1,"day":1,"phase":"captain-change","type":"boundary","data":{"phase":"captain-change","captain":"p0"},"completion":{"scope":"window","loop":1,"day":1,"phase":"incident","interrupted":false}}],"expected":{"status":"NO_SOLUTION","retainedIds":[],"firstEmpty":"G2"}},
+        {"id":"H8","historyAfterEntry":[{"sequence":25,"loop":1,"day":1,"phase":"incident","type":"incident","data":{"day":1,"name":"医院事故","occurred":true}},{"sequence":26,"loop":1,"day":1,"phase":"incident","type":"character","data":{"character":"a","area":"hospital","status":"dead","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousGroup":26,"simultaneousSize":2},{"sequence":27,"loop":1,"day":1,"phase":"incident","type":"character","data":{"character":"b","area":"hospital","status":"dead","counters":{"goodwill":0,"paranoia":2,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousGroup":26,"simultaneousSize":2},{"sequence":28,"loop":1,"day":1,"phase":"incident","type":"character","data":{"character":"c","area":"school","status":"alive","counters":{"goodwill":0,"paranoia":6,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousSize":1},{"sequence":29,"loop":1,"day":1,"phase":"incident","type":"declaration","data":{"incidentCompleted":true}},{"sequence":30,"loop":1,"day":1,"phase":"captain-change","type":"boundary","data":{"phase":"captain-change","captain":"p0"},"completion":{"scope":"window","loop":1,"day":1,"phase":"incident","interrupted":false}}],"expected":{"status":"NO_SOLUTION","retainedIds":[],"firstEmpty":"G3"}}
+      ]
+    },
+    {
+      "id": "I",
+      "module": "BTX",
+      "anniversary": false,
+      "ruleDigest": "c345aa53446f835b0bf9b4319ee33a1d57a37b183e11e63c23c2f4e895e3354e",
+      "loops": 2,
+      "days": 3,
+      "entry": {"sequence":24,"loop":1,"day":1,"phase":"incident","type":"boundary","data":{"phase":"incident","captain":"p0"},"completion":{"scope":"window","loop":1,"day":1,"phase":"protagonist-abilities","interrupted":false}},
+      "boards": {"hospital":2,"shrine":0,"city":0,"school":0},
+      "incidents": [{"day":1,"name":"医院事故","culprit":"b"}],
+      "characters": [
+        {"id":"a","character":"医生","area":"hospital","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},
+        {"id":"b","character":"住院患者","area":"hospital","status":"alive","counters":{"goodwill":0,"paranoia":2,"intrigue":0,"guard":0,"hope":0,"despair":0}},
+        {"id":"c","character":"男学生","area":"school","status":"alive","counters":{"goodwill":0,"paranoia":1,"intrigue":0,"guard":0,"hope":0,"despair":0}}
+      ],
+      "candidates": [
+        {"id":"P1","y":"巨大定时炸弹X","x":["恋爱风景线","因果线"],"allocation":{"a":"求爱者","b":"心上人","c":"魔女"}},
+        {"id":"P2","y":"巨大定时炸弹X","x":["恋爱风景线","因果线"],"allocation":{"a":"心上人","b":"求爱者","c":"魔女"}},
+        {"id":"P3","y":"巨大定时炸弹X","x":["恋爱风景线","因果线"],"allocation":{"a":"求爱者","b":"魔女","c":"心上人"}},
+        {"id":"P4","y":"巨大定时炸弹X","x":["恋爱风景线","因果线"],"allocation":{"a":"心上人","b":"魔女","c":"求爱者"}},
+        {"id":"P5","y":"巨大定时炸弹X","x":["恋爱风景线","因果线"],"allocation":{"a":"魔女","b":"求爱者","c":"心上人"}},
+        {"id":"P6","y":"巨大定时炸弹X","x":["恋爱风景线","因果线"],"allocation":{"a":"魔女","b":"心上人","c":"求爱者"}}
+      ],
+      "cases": [
+        {"id":"I1","historyAfterEntry":[{"sequence":25,"loop":1,"day":1,"phase":"incident","type":"incident","data":{"day":1,"name":"医院事故","occurred":true}},{"sequence":26,"loop":1,"day":1,"phase":"incident","type":"character","data":{"character":"a","area":"hospital","status":"dead","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousGroup":26,"simultaneousSize":3},{"sequence":27,"loop":1,"day":1,"phase":"incident","type":"character","data":{"character":"b","area":"hospital","status":"dead","counters":{"goodwill":0,"paranoia":2,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousGroup":26,"simultaneousSize":3},{"sequence":28,"loop":1,"day":1,"phase":"incident","type":"failure","data":{"result":"protagonist-death"},"simultaneousGroup":26,"simultaneousSize":3},{"sequence":29,"loop":1,"day":1,"phase":"incident","type":"declaration","data":{"incidentCompleted":true}},{"sequence":30,"loop":1,"day":1,"phase":"loop-end","type":"boundary","data":{"phase":"loop-end","captain":"p0"},"completion":{"scope":"window","loop":1,"day":1,"phase":"incident","interrupted":true}}],"expected":{"status":"EXACT","retainedIds":["P1","P2"],"interrupted":true,"explanations":[["P1","医院内两人和主人公同批死亡。配对双方均死亡，无存活对象。"],["P2","医院内两人和主人公同批死亡。配对双方均死亡，无存活对象。"]]}},
+        {"id":"I2","historyAfterEntry":[{"sequence":25,"loop":1,"day":1,"phase":"incident","type":"incident","data":{"day":1,"name":"医院事故","occurred":true}},{"sequence":26,"loop":1,"day":1,"phase":"incident","type":"character","data":{"character":"a","area":"hospital","status":"dead","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousGroup":26,"simultaneousSize":3},{"sequence":27,"loop":1,"day":1,"phase":"incident","type":"character","data":{"character":"b","area":"hospital","status":"dead","counters":{"goodwill":0,"paranoia":2,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousGroup":26,"simultaneousSize":3},{"sequence":28,"loop":1,"day":1,"phase":"incident","type":"failure","data":{"result":"protagonist-death"},"simultaneousGroup":26,"simultaneousSize":3},{"sequence":29,"loop":1,"day":1,"phase":"incident","type":"character","data":{"character":"c","area":"school","status":"alive","counters":{"goodwill":0,"paranoia":7,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousSize":1},{"sequence":30,"loop":1,"day":1,"phase":"incident","type":"declaration","data":{"incidentCompleted":true}},{"sequence":31,"loop":1,"day":1,"phase":"loop-end","type":"boundary","data":{"phase":"loop-end","captain":"p0"},"completion":{"scope":"window","loop":1,"day":1,"phase":"incident","interrupted":true}}],"expected":{"status":"EXACT","retainedIds":["P3","P4","P5","P6"],"interrupted":true,"explanations":[["P3","医院内两人和主人公同批死亡。a 死亡，存活的 c 在下一批不安加 6。"],["P4","医院内两人和主人公同批死亡。a 死亡，存活的 c 在下一批不安加 6。"],["P5","医院内两人和主人公同批死亡。b 死亡，存活的 c 在下一批不安加 6。"],["P6","医院内两人和主人公同批死亡。b 死亡，存活的 c 在下一批不安加 6。"]]}},
+        {"id":"I3","historyAfterEntry":[{"sequence":25,"loop":1,"day":1,"phase":"incident","type":"incident","data":{"day":1,"name":"医院事故","occurred":true}},{"sequence":26,"loop":1,"day":1,"phase":"incident","type":"character","data":{"character":"b","area":"hospital","status":"dead","counters":{"goodwill":0,"paranoia":2,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousGroup":26,"simultaneousSize":3},{"sequence":27,"loop":1,"day":1,"phase":"incident","type":"character","data":{"character":"a","area":"hospital","status":"dead","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousGroup":26,"simultaneousSize":3},{"sequence":28,"loop":1,"day":1,"phase":"incident","type":"failure","data":{"result":"protagonist-death"},"simultaneousGroup":26,"simultaneousSize":3},{"sequence":29,"loop":1,"day":1,"phase":"incident","type":"character","data":{"character":"c","area":"school","status":"alive","counters":{"goodwill":0,"paranoia":7,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousSize":1},{"sequence":30,"loop":1,"day":1,"phase":"incident","type":"declaration","data":{"incidentCompleted":true}},{"sequence":31,"loop":1,"day":1,"phase":"loop-end","type":"boundary","data":{"phase":"loop-end","captain":"p0"},"completion":{"scope":"window","loop":1,"day":1,"phase":"incident","interrupted":true}}],"expected":{"status":"EXACT","retainedIds":["P3","P4","P5","P6"],"interrupted":true,"explanations":[["P3","医院内两人和主人公同批死亡。a 死亡，存活的 c 在下一批不安加 6。"],["P4","医院内两人和主人公同批死亡。a 死亡，存活的 c 在下一批不安加 6。"],["P5","医院内两人和主人公同批死亡。b 死亡，存活的 c 在下一批不安加 6。"],["P6","医院内两人和主人公同批死亡。b 死亡，存活的 c 在下一批不安加 6。"]]}},
+        {"id":"I4","historyAfterEntry":[{"sequence":25,"loop":1,"day":1,"phase":"incident","type":"incident","data":{"day":1,"name":"医院事故","occurred":true}},{"sequence":26,"loop":1,"day":1,"phase":"incident","type":"character","data":{"character":"a","area":"hospital","status":"dead","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousGroup":26,"simultaneousSize":3}],"expected":{"status":"PARTIAL_GROUP","retainedIds":["P1","P2","P3","P4","P5","P6"],"committedGroups":1}},
+        {"id":"I5","historyAfterEntry":[{"sequence":25,"loop":1,"day":1,"phase":"incident","type":"incident","data":{"day":1,"name":"医院事故","occurred":true}},{"sequence":26,"loop":1,"day":1,"phase":"incident","type":"character","data":{"character":"a","area":"hospital","status":"dead","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousGroup":26,"simultaneousSize":3},{"sequence":27,"loop":1,"day":1,"phase":"incident","type":"character","data":{"character":"b","area":"hospital","status":"dead","counters":{"goodwill":0,"paranoia":2,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousGroup":26,"simultaneousSize":3},{"sequence":28,"loop":1,"day":1,"phase":"incident","type":"failure","data":{"result":"protagonist-death"},"simultaneousGroup":26,"simultaneousSize":3}],"expected":{"status":"OPEN","retainedIds":["P1","P2","P3","P4","P5","P6"],"committedGroups":2}},
+        {"id":"I6","historyAfterEntry":[{"sequence":25,"loop":1,"day":1,"phase":"incident","type":"incident","data":{"day":1,"name":"医院事故","occurred":true}},{"sequence":26,"loop":1,"day":1,"phase":"incident","type":"character","data":{"character":"a","area":"hospital","status":"dead","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousGroup":26,"simultaneousSize":2},{"sequence":27,"loop":1,"day":1,"phase":"incident","type":"character","data":{"character":"b","area":"hospital","status":"dead","counters":{"goodwill":0,"paranoia":2,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousGroup":26,"simultaneousSize":2},{"sequence":28,"loop":1,"day":1,"phase":"incident","type":"failure","data":{"result":"protagonist-death"},"simultaneousSize":1},{"sequence":29,"loop":1,"day":1,"phase":"incident","type":"character","data":{"character":"c","area":"school","status":"alive","counters":{"goodwill":0,"paranoia":7,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousSize":1},{"sequence":30,"loop":1,"day":1,"phase":"incident","type":"declaration","data":{"incidentCompleted":true}},{"sequence":31,"loop":1,"day":1,"phase":"loop-end","type":"boundary","data":{"phase":"loop-end","captain":"p0"},"completion":{"scope":"window","loop":1,"day":1,"phase":"incident","interrupted":true}}],"expected":{"status":"NO_SOLUTION","retainedIds":[],"firstEmpty":"G2"}}
+      ]
+    },
+    {
+      "id": "V",
+      "module": "BTX",
+      "anniversary": false,
+      "ruleDigest": "c345aa53446f835b0bf9b4319ee33a1d57a37b183e11e63c23c2f4e895e3354e",
+      "loops": 2,
+      "days": 3,
+      "entry": {"sequence":47,"loop":1,"day":2,"phase":"day-end","type":"boundary","data":{"phase":"day-end","captain":"p2"},"completion":{"scope":"window","loop":1,"day":2,"phase":"captain-change","interrupted":false}},
+      "boards": {"hospital":0,"shrine":0,"city":0,"school":0},
+      "incidents": [],
+      "characters": [
+        {"id":"a","character":"男学生","area":"school","status":"alive","counters":{"goodwill":0,"paranoia":3,"intrigue":0,"guard":0,"hope":0,"despair":0}},
+        {"id":"b","character":"女学生","area":"school","status":"alive","counters":{"goodwill":0,"paranoia":3,"intrigue":0,"guard":0,"hope":0,"despair":0}},
+        {"id":"c","character":"巫女","area":"shrine","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},
+        {"id":"d","character":"职员","area":"city","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}}
+      ],
+      "candidates": [
+        {"id":"R","y":"巨大定时炸弹X","x":["流言四起","因果线"],"allocation":{"a":"平民","b":"平民","c":"传谣人","d":"魔女"}},
+        {"id":"V","y":"巨大定时炸弹X","x":["妄想扩大病毒","因果线"],"allocation":{"a":"平民","b":"平民","c":"传谣人","d":"魔女"}}
+      ],
+      "cases": [
+        {"id":"V1","historyAfterEntry":[{"sequence":48,"loop":1,"day":2,"phase":"day-end","type":"character","data":{"character":"a","area":"school","status":"dead","counters":{"goodwill":0,"paranoia":3,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousGroup":48,"simultaneousSize":2},{"sequence":49,"loop":1,"day":2,"phase":"day-end","type":"character","data":{"character":"b","area":"school","status":"dead","counters":{"goodwill":0,"paranoia":3,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousGroup":48,"simultaneousSize":2},{"sequence":50,"loop":1,"day":3,"phase":"day-start","type":"boundary","data":{"phase":"day-start","captain":"p2"},"completion":{"scope":"window","loop":1,"day":2,"phase":"day-end","interrupted":false}}],"expected":{"status":"EXACT","retainedIds":["V"],"interrupted":false,"explanations":[["V","a、b 同时为杀人狂，双方同时死亡。"]]}},
+        {"id":"V2","historyAfterEntry":[{"sequence":48,"loop":1,"day":3,"phase":"day-start","type":"boundary","data":{"phase":"day-start","captain":"p2"},"completion":{"scope":"window","loop":1,"day":2,"phase":"day-end","interrupted":false}}],"expected":{"status":"EXACT","retainedIds":["R"],"interrupted":false,"explanations":[["R","本组身份配置无杀人狂来源。"]]}},
+        {"id":"V3","historyAfterEntry":[{"sequence":48,"loop":1,"day":2,"phase":"day-end","type":"character","data":{"character":"a","area":"school","status":"dead","counters":{"goodwill":0,"paranoia":3,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousSize":1},{"sequence":49,"loop":1,"day":2,"phase":"day-end","type":"character","data":{"character":"b","area":"school","status":"dead","counters":{"goodwill":0,"paranoia":3,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousSize":1},{"sequence":50,"loop":1,"day":3,"phase":"day-start","type":"boundary","data":{"phase":"day-start","captain":"p2"},"completion":{"scope":"window","loop":1,"day":2,"phase":"day-end","interrupted":false}}],"expected":{"status":"NO_SOLUTION","retainedIds":[],"firstEmpty":"G1"}},
+        {"id":"V4","historyAfterEntry":[{"sequence":48,"loop":1,"day":2,"phase":"day-end","type":"character","data":{"character":"a","area":"school","status":"dead","counters":{"goodwill":0,"paranoia":3,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousGroup":48,"simultaneousSize":2}],"expected":{"status":"PARTIAL_GROUP","retainedIds":["R","V"],"committedGroups":0}},
+        {"id":"V5","historyAfterEntry":[],"expected":{"status":"OPEN","retainedIds":["R","V"],"committedGroups":0}},
+        {"id":"V6","historyAfterEntry":[{"sequence":48,"loop":1,"day":2,"phase":"day-end","type":"character","data":{"character":"b","area":"school","status":"dead","counters":{"goodwill":0,"paranoia":3,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousGroup":48,"simultaneousSize":2},{"sequence":49,"loop":1,"day":2,"phase":"day-end","type":"character","data":{"character":"a","area":"school","status":"dead","counters":{"goodwill":0,"paranoia":3,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousGroup":48,"simultaneousSize":2},{"sequence":50,"loop":1,"day":3,"phase":"day-start","type":"boundary","data":{"phase":"day-start","captain":"p2"},"completion":{"scope":"window","loop":1,"day":2,"phase":"day-end","interrupted":false}}],"expected":{"status":"EXACT","retainedIds":["V"],"interrupted":false,"explanations":[["V","a、b 同时为杀人狂，双方同时死亡。"]]}}
+      ]
+    },
+    {
+      "id": "W",
+      "module": "BTX",
+      "anniversary": false,
+      "ruleDigest": "c345aa53446f835b0bf9b4319ee33a1d57a37b183e11e63c23c2f4e895e3354e",
+      "loops": 2,
+      "days": 3,
+      "entry": {"sequence":45,"loop":1,"day":2,"phase":"day-end","type":"boundary","data":{"phase":"day-end","captain":"p2"},"completion":{"scope":"window","loop":1,"day":2,"phase":"captain-change","interrupted":false}},
+      "boards": {"hospital":0,"shrine":0,"city":0,"school":0},
+      "incidents": [],
+      "characters": [
+        {"id":"a","character":"男学生","area":"school","status":"alive","counters":{"goodwill":0,"paranoia":2,"intrigue":0,"guard":0,"hope":0,"despair":0}},
+        {"id":"b","character":"女学生","area":"school","status":"alive","counters":{"goodwill":0,"paranoia":2,"intrigue":0,"guard":0,"hope":0,"despair":0}},
+        {"id":"c","character":"巫女","area":"shrine","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},
+        {"id":"d","character":"职员","area":"city","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}}
+      ],
+      "candidates": [
+        {"id":"R","y":"巨大定时炸弹X","x":["流言四起","因果线"],"allocation":{"a":"平民","b":"平民","c":"传谣人","d":"魔女"}},
+        {"id":"V","y":"巨大定时炸弹X","x":["妄想扩大病毒","因果线"],"allocation":{"a":"平民","b":"平民","c":"传谣人","d":"魔女"}}
+      ],
+      "cases": [
+        {"id":"W1","historyAfterEntry":[{"sequence":46,"loop":1,"day":3,"phase":"day-start","type":"boundary","data":{"phase":"day-start","captain":"p2"},"completion":{"scope":"window","loop":1,"day":2,"phase":"day-end","interrupted":false}}],"expected":{"status":"EXACT","retainedIds":["R","V"],"interrupted":false,"explanations":[["R","本组身份配置无杀人狂来源。"],["V","未达 3，均为平民。"]]}}
+      ]
+    },
+    {
+      "id": "Z",
+      "module": "BTX",
+      "anniversary": false,
+      "ruleDigest": "c345aa53446f835b0bf9b4319ee33a1d57a37b183e11e63c23c2f4e895e3354e",
+      "loops": 2,
+      "days": 3,
+      "entry": {"sequence":46,"loop":1,"day":2,"phase":"day-end","type":"boundary","data":{"phase":"day-end","captain":"p2"},"completion":{"scope":"window","loop":1,"day":2,"phase":"captain-change","interrupted":false}},
+      "boards": {"hospital":0,"shrine":0,"city":0,"school":0},
+      "incidents": [],
+      "characters": [
+        {"id":"a","character":"男学生","area":"school","status":"alive","counters":{"goodwill":0,"paranoia":3,"intrigue":0,"guard":0,"hope":0,"despair":0}},
+        {"id":"b","character":"女学生","area":"school","status":"alive","counters":{"goodwill":0,"paranoia":2,"intrigue":0,"guard":0,"hope":0,"despair":0}},
+        {"id":"c","character":"巫女","area":"shrine","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},
+        {"id":"d","character":"职员","area":"city","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}}
+      ],
+      "candidates": [
+        {"id":"R","y":"巨大定时炸弹X","x":["流言四起","因果线"],"allocation":{"a":"平民","b":"平民","c":"传谣人","d":"魔女"}},
+        {"id":"V","y":"巨大定时炸弹X","x":["妄想扩大病毒","因果线"],"allocation":{"a":"平民","b":"平民","c":"传谣人","d":"魔女"}}
+      ],
+      "cases": [
+        {"id":"Z1","historyAfterEntry":[{"sequence":47,"loop":1,"day":2,"phase":"day-end","type":"character","data":{"character":"b","area":"school","status":"dead","counters":{"goodwill":0,"paranoia":2,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousSize":1},{"sequence":48,"loop":1,"day":3,"phase":"day-start","type":"boundary","data":{"phase":"day-start","captain":"p2"},"completion":{"scope":"window","loop":1,"day":2,"phase":"day-end","interrupted":false}}],"expected":{"status":"EXACT","retainedIds":["V"],"interrupted":false,"explanations":[["V","a 临时成为杀人狂，b 死亡。"]]}},
+        {"id":"Z2","historyAfterEntry":[{"sequence":47,"loop":1,"day":3,"phase":"day-start","type":"boundary","data":{"phase":"day-start","captain":"p2"},"completion":{"scope":"window","loop":1,"day":2,"phase":"day-end","interrupted":false}}],"expected":{"status":"EXACT","retainedIds":["R"],"interrupted":false,"explanations":[["R","本组身份配置无杀人狂来源。"]]}}
+      ]
+    },
+    {
+      "id": "F",
+      "module": "BTX",
+      "anniversary": false,
+      "ruleDigest": "c345aa53446f835b0bf9b4319ee33a1d57a37b183e11e63c23c2f4e895e3354e",
+      "loops": 2,
+      "days": 1,
+      "entry": {"sequence":23,"loop":1,"day":1,"phase":"day-end","type":"boundary","data":{"phase":"day-end","captain":"p1"},"completion":{"scope":"window","loop":1,"day":1,"phase":"captain-change","interrupted":false}},
+      "boards": {"hospital":0,"shrine":0,"city":0,"school":0},
+      "incidents": [],
+      "characters": [
+        {"id":"a","character":"男学生","area":"school","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},
+        {"id":"b","character":"女学生","area":"school","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},
+        {"id":"c","character":"职员","area":"city","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},
+        {"id":"d","character":"巫女","area":"shrine","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},
+        {"id":"e","character":"住院患者","area":"hospital","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}}
+      ],
+      "candidates": [
+        {"id":"K","y":"和我签订契约吧！","x":["潜伏的杀人狂","因果线"],"allocation":{"a":"杀人狂","b":"关键人物","c":"平民","d":"平民","e":"亲友"}},
+        {"id":"T","y":"改变未来","x":["潜伏的杀人狂","因果线"],"allocation":{"a":"杀人狂","b":"平民","c":"时间旅者","d":"邪教徒","e":"亲友"}}
+      ],
+      "cases": [
+        {"id":"F1","historyAfterEntry":[{"sequence":24,"loop":1,"day":1,"phase":"day-end","type":"character","data":{"character":"b","area":"school","status":"dead","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousSize":1},{"sequence":25,"loop":1,"day":1,"phase":"day-end","type":"failure","data":{"result":"protagonist-failure"},"simultaneousSize":1},{"sequence":26,"loop":1,"day":1,"phase":"loop-end","type":"boundary","data":{"phase":"loop-end","captain":"p1"},"completion":{"scope":"window","loop":1,"day":1,"phase":"day-end","interrupted":true}}],"expected":{"status":"EXACT","retainedIds":["K","T"],"interrupted":true,"explanations":[["K","b 是关键人物，死亡触发失败。"],["T","b 是平民，c 在死亡后合法发动时间旅者能力。"]]}},
+        {"id":"F2","historyAfterEntry":[{"sequence":24,"loop":1,"day":1,"phase":"day-end","type":"character","data":{"character":"b","area":"school","status":"dead","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousSize":1},{"sequence":25,"loop":1,"day":1,"phase":"loop-end","type":"boundary","data":{"phase":"loop-end","captain":"p1"},"completion":{"scope":"window","loop":1,"day":1,"phase":"day-end","interrupted":false}}],"expected":{"status":"EXACT","retainedIds":["T"],"interrupted":false,"explanations":[["T","b 是平民，时间旅者没有发动。"]]}},
+        {"id":"F3","historyAfterEntry":[{"sequence":24,"loop":1,"day":1,"phase":"day-end","type":"character","data":{"character":"b","area":"school","status":"dead","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousSize":1}],"expected":{"status":"OPEN","retainedIds":["K","T"],"committedGroups":1}},
+        {"id":"F4","historyAfterEntry":[{"sequence":24,"loop":1,"day":1,"phase":"day-end","type":"character","data":{"character":"b","area":"school","status":"dead","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousSize":2,"simultaneousGroup":24},{"sequence":25,"loop":1,"day":1,"phase":"day-end","type":"failure","data":{"result":"protagonist-failure"},"simultaneousSize":2,"simultaneousGroup":24},{"sequence":26,"loop":1,"day":1,"phase":"loop-end","type":"boundary","data":{"phase":"loop-end","captain":"p1"},"completion":{"scope":"window","loop":1,"day":1,"phase":"day-end","interrupted":true}}],"expected":{"status":"NO_SOLUTION","retainedIds":[],"firstEmpty":"G1"}}
+      ]
+    },
+    {
+      "id": "N",
+      "module": "BTX",
+      "anniversary": false,
+      "ruleDigest": "c345aa53446f835b0bf9b4319ee33a1d57a37b183e11e63c23c2f4e895e3354e",
+      "loops": 2,
+      "days": 2,
+      "entry": {"sequence":23,"loop":1,"day":1,"phase":"day-end","type":"boundary","data":{"phase":"day-end","captain":"p1"},"completion":{"scope":"window","loop":1,"day":1,"phase":"captain-change","interrupted":false}},
+      "boards": {"hospital":0,"shrine":0,"city":0,"school":0},
+      "incidents": [],
+      "characters": [
+        {"id":"a","character":"男学生","area":"school","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},
+        {"id":"b","character":"女学生","area":"school","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},
+        {"id":"c","character":"职员","area":"city","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},
+        {"id":"d","character":"巫女","area":"shrine","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},
+        {"id":"e","character":"住院患者","area":"hospital","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}}
+      ],
+      "candidates": [
+        {"id":"K","y":"和我签订契约吧！","x":["潜伏的杀人狂","因果线"],"allocation":{"a":"杀人狂","b":"关键人物","c":"平民","d":"平民","e":"亲友"}},
+        {"id":"T","y":"改变未来","x":["潜伏的杀人狂","因果线"],"allocation":{"a":"杀人狂","b":"平民","c":"时间旅者","d":"邪教徒","e":"亲友"}}
+      ],
+      "cases": [
+        {"id":"N1","historyAfterEntry":[{"sequence":24,"loop":1,"day":1,"phase":"day-end","type":"character","data":{"character":"b","area":"school","status":"dead","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousSize":1},{"sequence":25,"loop":1,"day":1,"phase":"day-end","type":"failure","data":{"result":"protagonist-failure"},"simultaneousSize":1},{"sequence":26,"loop":1,"day":1,"phase":"loop-end","type":"boundary","data":{"phase":"loop-end","captain":"p1"},"completion":{"scope":"window","loop":1,"day":1,"phase":"day-end","interrupted":true}}],"expected":{"status":"EXACT","retainedIds":["K"],"interrupted":true,"explanations":[["K","b 是关键人物，死亡触发失败。"]]}},
+        {"id":"N2","historyAfterEntry":[{"sequence":24,"loop":1,"day":1,"phase":"day-end","type":"character","data":{"character":"b","area":"school","status":"dead","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousSize":1},{"sequence":25,"loop":1,"day":2,"phase":"day-start","type":"boundary","data":{"phase":"day-start","captain":"p1"},"completion":{"scope":"window","loop":1,"day":1,"phase":"day-end","interrupted":false}}],"expected":{"status":"EXACT","retainedIds":["T"],"interrupted":false,"explanations":[["T","b 是平民，时间旅者没有发动。"]]}},
+        {"id":"N3","historyAfterEntry":[{"sequence":24,"loop":1,"day":1,"phase":"day-end","type":"character","data":{"character":"b","area":"school","status":"dead","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousSize":1}],"expected":{"status":"OPEN","retainedIds":["K","T"],"committedGroups":1}},
+        {"id":"N4","historyAfterEntry":[{"sequence":24,"loop":1,"day":1,"phase":"day-end","type":"character","data":{"character":"b","area":"school","status":"dead","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousSize":2,"simultaneousGroup":24},{"sequence":25,"loop":1,"day":1,"phase":"day-end","type":"failure","data":{"result":"protagonist-failure"},"simultaneousSize":2,"simultaneousGroup":24},{"sequence":26,"loop":1,"day":1,"phase":"loop-end","type":"boundary","data":{"phase":"loop-end","captain":"p1"},"completion":{"scope":"window","loop":1,"day":1,"phase":"day-end","interrupted":true}}],"expected":{"status":"NO_SOLUTION","retainedIds":[],"firstEmpty":"G1"}}
+      ]
+    },
+    {
+      "id": "G",
+      "module": "FS",
+      "anniversary": false,
+      "ruleDigest": "f78e56c4bc9bd17a2f18d05c0ed4d23398168338bf74867e072cb0c9ccad4b08",
+      "loops": 2,
+      "days": 3,
+      "entry": {"sequence":73,"loop":1,"day":3,"phase":"incident","type":"boundary","data":{"phase":"incident","captain":"p2"},"completion":{"scope":"window","loop":1,"day":3,"phase":"protagonist-abilities","interrupted":false}},
+      "boards": {"hospital":1,"shrine":0,"city":0,"school":0},
+      "incidents": [{"day":3,"name":"医院事故","culprit":"a"}],
+      "characters": [
+        {"id":"a","character":"大小姐","area":"hospital","status":"alive","counters":{"goodwill":0,"paranoia":1,"intrigue":0,"guard":1,"hope":0,"despair":0}},
+        {"id":"b","character":"从者","area":"hospital","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},
+        {"id":"c","character":"刑警","area":"hospital","status":"alive","counters":{"goodwill":5,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},
+        {"id":"d","character":"职员","area":"city","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},
+        {"id":"e","character":"巫女","area":"shrine","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},
+        {"id":"f","character":"男学生","area":"school","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}}
+      ],
+      "candidates": [
+        {"id":"M","y":"谋杀计划","x":["流言四起"],"allocation":{"a":"关键人物","b":"平民","c":"平民","d":"主谋","e":"传谣人","f":"杀手"}}
+      ],
+      "cases": [
+        {"id":"G1","historyAfterEntry":[{"sequence":74,"loop":1,"day":3,"phase":"incident","type":"incident","data":{"day":3,"name":"医院事故","occurred":true}},{"sequence":75,"loop":1,"day":3,"phase":"incident","type":"character","data":{"character":"a","area":"hospital","status":"alive","counters":{"goodwill":0,"paranoia":1,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousGroup":75,"simultaneousSize":3},{"sequence":76,"loop":1,"day":3,"phase":"incident","type":"character","data":{"character":"b","area":"hospital","status":"dead","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousGroup":75,"simultaneousSize":3},{"sequence":77,"loop":1,"day":3,"phase":"incident","type":"character","data":{"character":"c","area":"hospital","status":"dead","counters":{"goodwill":5,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousGroup":75,"simultaneousSize":3},{"sequence":78,"loop":1,"day":3,"phase":"incident","type":"declaration","data":{"incidentCompleted":true}},{"sequence":79,"loop":1,"day":3,"phase":"captain-change","type":"boundary","data":{"phase":"captain-change","captain":"p2"},"completion":{"scope":"window","loop":1,"day":3,"phase":"incident","interrupted":false}}],"expected":{"status":"EXACT","retainedIds":["M"],"interrupted":false,"explanations":[["M","a 的护卫先消耗，b 不代死，b、c 各死一次。"]]}},
+        {"id":"G2","historyAfterEntry":[{"sequence":74,"loop":1,"day":3,"phase":"incident","type":"incident","data":{"day":3,"name":"医院事故","occurred":true}},{"sequence":75,"loop":1,"day":3,"phase":"incident","type":"character","data":{"character":"a","area":"hospital","status":"alive","counters":{"goodwill":0,"paranoia":1,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousGroup":75,"simultaneousSize":3},{"sequence":76,"loop":1,"day":3,"phase":"incident","type":"character","data":{"character":"b","area":"hospital","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousGroup":75,"simultaneousSize":3},{"sequence":77,"loop":1,"day":3,"phase":"incident","type":"character","data":{"character":"c","area":"hospital","status":"dead","counters":{"goodwill":5,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousGroup":75,"simultaneousSize":3},{"sequence":78,"loop":1,"day":3,"phase":"incident","type":"declaration","data":{"incidentCompleted":true}},{"sequence":79,"loop":1,"day":3,"phase":"captain-change","type":"boundary","data":{"phase":"captain-change","captain":"p2"},"completion":{"scope":"window","loop":1,"day":3,"phase":"incident","interrupted":false}}],"expected":{"status":"NO_SOLUTION","retainedIds":[],"firstEmpty":"G2"}}
+      ]
+    },
+    {
+      "id": "S",
+      "module": "FS",
+      "anniversary": false,
+      "ruleDigest": "f78e56c4bc9bd17a2f18d05c0ed4d23398168338bf74867e072cb0c9ccad4b08",
+      "loops": 2,
+      "days": 3,
+      "entry": {"sequence":73,"loop":1,"day":3,"phase":"incident","type":"boundary","data":{"phase":"incident","captain":"p2"},"completion":{"scope":"window","loop":1,"day":3,"phase":"protagonist-abilities","interrupted":false}},
+      "boards": {"hospital":1,"shrine":0,"city":0,"school":0},
+      "incidents": [{"day":3,"name":"医院事故","culprit":"a"}],
+      "characters": [
+        {"id":"a","character":"大小姐","area":"hospital","status":"alive","counters":{"goodwill":0,"paranoia":1,"intrigue":0,"guard":0,"hope":0,"despair":0}},
+        {"id":"b","character":"从者","area":"hospital","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":1,"hope":0,"despair":0}},
+        {"id":"c","character":"刑警","area":"hospital","status":"alive","counters":{"goodwill":5,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},
+        {"id":"d","character":"职员","area":"city","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},
+        {"id":"e","character":"巫女","area":"shrine","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},
+        {"id":"f","character":"男学生","area":"school","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}}
+      ],
+      "candidates": [
+        {"id":"M","y":"谋杀计划","x":["流言四起"],"allocation":{"a":"关键人物","b":"平民","c":"平民","d":"主谋","e":"传谣人","f":"杀手"}}
+      ],
+      "cases": [
+        {"id":"S1","historyAfterEntry":[{"sequence":74,"loop":1,"day":3,"phase":"incident","type":"incident","data":{"day":3,"name":"医院事故","occurred":true}},{"sequence":75,"loop":1,"day":3,"phase":"incident","type":"character","data":{"character":"b","area":"hospital","status":"dead","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousGroup":75,"simultaneousSize":2},{"sequence":76,"loop":1,"day":3,"phase":"incident","type":"character","data":{"character":"c","area":"hospital","status":"dead","counters":{"goodwill":5,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousGroup":75,"simultaneousSize":2},{"sequence":77,"loop":1,"day":3,"phase":"incident","type":"declaration","data":{"incidentCompleted":true}},{"sequence":78,"loop":1,"day":3,"phase":"captain-change","type":"boundary","data":{"phase":"captain-change","captain":"p2"},"completion":{"scope":"window","loop":1,"day":3,"phase":"incident","interrupted":false}}],"expected":{"status":"EXACT","retainedIds":["M"],"interrupted":false,"explanations":[["M","a 的请求转给 b。b 承受两次请求，护卫只抵消一次，b、c 各死一次。"]]}},
+        {"id":"S2","historyAfterEntry":[{"sequence":74,"loop":1,"day":3,"phase":"incident","type":"incident","data":{"day":3,"name":"医院事故","occurred":true}},{"sequence":75,"loop":1,"day":3,"phase":"incident","type":"character","data":{"character":"b","area":"hospital","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousGroup":75,"simultaneousSize":2},{"sequence":76,"loop":1,"day":3,"phase":"incident","type":"character","data":{"character":"c","area":"hospital","status":"dead","counters":{"goodwill":5,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousGroup":75,"simultaneousSize":2},{"sequence":77,"loop":1,"day":3,"phase":"incident","type":"declaration","data":{"incidentCompleted":true}},{"sequence":78,"loop":1,"day":3,"phase":"captain-change","type":"boundary","data":{"phase":"captain-change","captain":"p2"},"completion":{"scope":"window","loop":1,"day":3,"phase":"incident","interrupted":false}}],"expected":{"status":"NO_SOLUTION","retainedIds":[],"firstEmpty":"G2"}}
+      ]
+    },
+    {
+      "id": "D",
+      "module": "FS",
+      "anniversary": false,
+      "ruleDigest": "f78e56c4bc9bd17a2f18d05c0ed4d23398168338bf74867e072cb0c9ccad4b08",
+      "loops": 2,
+      "days": 3,
+      "entry": {"sequence":22,"loop":1,"day":1,"phase":"incident","type":"boundary","data":{"phase":"incident","captain":"p0"},"completion":{"scope":"window","loop":1,"day":1,"phase":"protagonist-abilities","interrupted":false}},
+      "boards": {"hospital":0,"shrine":0,"city":0,"school":0},
+      "incidents": [{"day":1,"name":"失踪","culprit":"a"}],
+      "characters": [
+        {"id":"a","character":"大小姐","area":"school","status":"alive","counters":{"goodwill":0,"paranoia":1,"intrigue":0,"guard":0,"hope":0,"despair":0}},
+        {"id":"b","character":"男学生","area":"school","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},
+        {"id":"c","character":"巫女","area":"shrine","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}}
+      ],
+      "candidates": [
+        {"id":"M","y":"复仇的火种","x":["流言四起"],"allocation":{"a":"平民","b":"主谋","c":"传谣人"}}
+      ],
+      "cases": [
+        {"id":"D1","historyAfterEntry":[{"sequence":23,"loop":1,"day":1,"phase":"incident","type":"incident","data":{"day":1,"name":"失踪","occurred":true}},{"sequence":24,"loop":1,"day":1,"phase":"incident","type":"character","data":{"character":"a","area":"city","status":"alive","counters":{"goodwill":0,"paranoia":1,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousSize":1},{"sequence":25,"loop":1,"day":1,"phase":"incident","type":"board","data":{"board":"city","intrigue":1},"simultaneousSize":1},{"sequence":26,"loop":1,"day":1,"phase":"incident","type":"declaration","data":{"incidentCompleted":true}},{"sequence":27,"loop":1,"day":1,"phase":"captain-change","type":"boundary","data":{"phase":"captain-change","captain":"p0"},"completion":{"scope":"window","loop":1,"day":1,"phase":"incident","interrupted":false}}],"expected":{"status":"EXACT","retainedIds":["M"],"interrupted":false,"explanations":[["M","移至 city，随后给该版图加密谋。"]]}},
+        {"id":"D2","historyAfterEntry":[{"sequence":23,"loop":1,"day":1,"phase":"incident","type":"incident","data":{"day":1,"name":"失踪","occurred":true}},{"sequence":24,"loop":1,"day":1,"phase":"incident","type":"board","data":{"board":"school","intrigue":1},"simultaneousSize":1},{"sequence":25,"loop":1,"day":1,"phase":"incident","type":"declaration","data":{"incidentCompleted":true}},{"sequence":26,"loop":1,"day":1,"phase":"captain-change","type":"boundary","data":{"phase":"captain-change","captain":"p0"},"completion":{"scope":"window","loop":1,"day":1,"phase":"incident","interrupted":false}}],"expected":{"status":"EXACT","retainedIds":["M"],"interrupted":false,"explanations":[["M","留在学校，第一步无移动公告，第二步给学校加密谋。"]]}},
+        {"id":"D3","historyAfterEntry":[{"sequence":23,"loop":1,"day":1,"phase":"incident","type":"incident","data":{"day":1,"name":"失踪","occurred":true}},{"sequence":24,"loop":1,"day":1,"phase":"incident","type":"character","data":{"character":"a","area":"city","status":"alive","counters":{"goodwill":0,"paranoia":1,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousSize":1},{"sequence":25,"loop":1,"day":1,"phase":"incident","type":"board","data":{"board":"school","intrigue":1},"simultaneousSize":1},{"sequence":26,"loop":1,"day":1,"phase":"incident","type":"declaration","data":{"incidentCompleted":true}},{"sequence":27,"loop":1,"day":1,"phase":"captain-change","type":"boundary","data":{"phase":"captain-change","captain":"p0"},"completion":{"scope":"window","loop":1,"day":1,"phase":"incident","interrupted":false}}],"expected":{"status":"NO_SOLUTION","retainedIds":[],"firstEmpty":"G3"}},
+        {"id":"D4","historyAfterEntry":[{"sequence":23,"loop":1,"day":1,"phase":"incident","type":"incident","data":{"day":1,"name":"失踪","occurred":true}},{"sequence":24,"loop":1,"day":1,"phase":"incident","type":"character","data":{"character":"a","area":"city","status":"alive","counters":{"goodwill":0,"paranoia":1,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousSize":2,"simultaneousGroup":24},{"sequence":25,"loop":1,"day":1,"phase":"incident","type":"board","data":{"board":"city","intrigue":1},"simultaneousSize":2,"simultaneousGroup":24},{"sequence":26,"loop":1,"day":1,"phase":"incident","type":"declaration","data":{"incidentCompleted":true}},{"sequence":27,"loop":1,"day":1,"phase":"captain-change","type":"boundary","data":{"phase":"captain-change","captain":"p0"},"completion":{"scope":"window","loop":1,"day":1,"phase":"incident","interrupted":false}}],"expected":{"status":"NO_SOLUTION","retainedIds":[],"firstEmpty":"G2"}},
+        {"id":"D5","historyAfterEntry":[{"sequence":23,"loop":1,"day":1,"phase":"incident","type":"incident","data":{"day":1,"name":"失踪","occurred":true}},{"sequence":24,"loop":1,"day":1,"phase":"incident","type":"character","data":{"character":"a","area":"city","status":"alive","counters":{"goodwill":0,"paranoia":1,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousSize":1}],"expected":{"status":"OPEN","retainedIds":["M"],"committedGroups":2}},
+        {"id":"D6","historyAfterEntry":[{"sequence":23,"loop":1,"day":1,"phase":"incident","type":"incident","data":{"day":1,"name":"失踪","occurred":true}},{"sequence":24,"loop":1,"day":1,"phase":"incident","type":"character","data":{"character":"a","area":"city","status":"alive","counters":{"goodwill":0,"paranoia":1,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousSize":1},{"sequence":25,"loop":1,"day":1,"phase":"captain-change","type":"boundary","data":{"phase":"captain-change","captain":"p0"},"completion":{"scope":"window","loop":1,"day":1,"phase":"incident","interrupted":false}}],"expected":{"status":"NO_SOLUTION","retainedIds":[],"firstEmpty":"END"}}
+      ]
+    }
+  ]
+}

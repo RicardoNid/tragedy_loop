@@ -58,14 +58,16 @@ for (const anniversary of [false, true])
         })),
       });
     const expected = new Set(domain.map(key));
-    assert.equal(domain.length, 144);
+    // Anniversary adds exact-fill scripts with no civilian to convert.
+    assert.equal(domain.filter(s => !s.anniversaryFragment).length, anniversary ? 336 : 144);
+    assert.equal(domain.length, anniversary ? 432 : 144);
     assert.equal(expected.size, domain.length);
     for (const s of domain) assert.ok(expected.has(key({ ...s, x: [...s.x].reverse() })));
     const exhaustive = new EnumeratedKnowledge(pack, opening, 1000, true);
     assert.equal(exhaustive.jointSolutions(), undefined);
     exhaustive.update(opening.observations, 1);
     finish(exhaustive);
-    assert.equal(exhaustive.snapshot().possible, 144);
+    assert.equal(exhaustive.snapshot().possible, expected.size);
     assert.deepEqual(new Set(exhaustive.jointSolutions()!.map(key)), expected);
     const live = new LiveKnowledge(pack, opening);
     live.append(opening.observations, 0, 1);

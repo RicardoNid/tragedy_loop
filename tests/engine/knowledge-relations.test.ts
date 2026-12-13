@@ -65,7 +65,7 @@ function playBtxFirstDay(useGossip: boolean, intrigueBoard: 'city' | 'shrine') {
       assert.notEqual(solver.queryConfiguration(candidate), 'excluded', 'patient is a possible source');
       assert.equal(result.historySearchDeferred, true);
       assert.equal(result.generated, 0);
-      assert.deepEqual(new Set(result.scope?.alternatives), new Set(['医生（doctor）是传谣人（gossip）', '住院患者（patient）是传谣人（gossip）']));
+      assert.deepEqual(new Set(result.scope?.alternatives), new Set(['医生（doctor）使用 传谣人 的能力（当前身份：传谣人）', '住院患者（patient）使用 传谣人 的能力（当前身份：传谣人）']));
     }
   }
   assert.equal(state.loop, 2);

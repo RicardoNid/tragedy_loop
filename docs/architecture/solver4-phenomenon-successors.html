@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>求解器4：隐藏来源的后继与终止条件</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f7;color:#20313b;font:16px/1.8 system-ui,"Microsoft YaHei",sans-serif}main{max-width:1200px;margin:auto;padding:28px}h1{font-size:29px;line-height:1.4}h2{font-size:22px}h3{font-size:18px}section{background:#fff;border:1px solid #d8e1e7;border-radius:10px;padding:22px;margin:22px 0}.lead{border-left:5px solid #167369;padding:14px 18px;background:#e8f5f1}.meta,small{color:#566b78}a{color:#11638b;overflow-wrap:anywhere}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;font-size:14px}th,td{border:1px solid #d8e1e7;padding:10px;text-align:left;vertical-align:top}th{background:#edf3f6}td:first-child{min-width:125px}li{margin:8px 0}code{overflow-wrap:anywhere}nav{display:flex;flex-wrap:wrap;gap:12px}@media(max-width:650px){main{padding:12px}section{padding:14px}h1{font-size:24px}}@media print{body{background:white}main{max-width:none;padding:0}section{break-inside:auto}.scroll{overflow:visible}a{color:inherit}}
+</style>
+</head>
+<body><main>
+<h1>求解器4：隐藏来源的后继与终止条件</h1>
+<p class="meta">规则审阅结果 · 2026-12-11 · 按用户补充限定范围 · 可直接双击打开</p>
+<p class="lead"><strong>这里的“后继”只讨论：当前公开信息不能直接确定、须假设某个隐藏身份、所选规则、真实事件或未公开分支成立，才会产生的后续结果。</strong>公开角色特性、模组通则和已确定来源的明确续文仍由正常执行处理，但不列为需要推断隐藏来源的后继。</p>
+<p>范围：FS、BTX、MZ、MC、HSA、WM、AHR、LL及其官方角色、适用追加规则。旧版、社区模组及剧本自定义特规不据此保证覆盖。规则出处沿用facts当前来源约定；未修改facts或求解器代码。</p>
+<nav><a href="#hidden">隐藏后继清单</a><a href="#phenomena">按首现象判断</a><a href="#excluded">不计入本次的内容</a><a href="#solve">求解边界</a><a href="#status">状态</a></nav>
+<section id="hidden"><h2>1. 已确认：除死亡外，需要考虑的隐藏后继</h2>
+<div class="scroll"><table><thead><tr><th>当前公示对应的节点</th><th>隐藏候选</th><th>候选成立时的后继</th><th>条件及原文</th></tr></thead><tbody>
+<tr><td>友好能力完成</td><td>WM：巫师</td><td>公开自身身份；随后队长可以使EX+1。</td><td>公开是强制；EX增加可选。读取完成时资格，不能要求任意一次能力声明都产生后继。<a href="../../facts/data/identities/d076d32c50552474.json">巫师</a></td></tr>
+<tr><td>友好能力完成</td><td>AHR：提线木偶</td><td>自身死亡请求，并进行世界移动。</td><td>完成时至少2种实际指示物。护卫可代替死亡，世界移动仍处理；学者清空后不满足门槛，幻想移除后不触发。<a href="../../facts/data/identities/cf7981e4727d9660.json">提线木偶</a>；<a href="../../facts/data/faq/691c8b2f0371f4c4.json">护卫例外</a>；<a href="../../facts/data/faq/895bd501a5d72b87.json">清空例外</a>；<a href="../../facts/data/faq/cd1211993a3070fd.json">移除例外</a></td></tr>
+<tr><td>友好能力完成</td><td>AHR：童谣</td><td>本次友好能力指定的角色对象接受死亡处理。</td><td>不是“发生数值变化的角色都死”，而是读指定对象。鉴别员转移的两端都是对象；没有指定角色对象则没有该死亡后继。<a href="../../facts/data/identities/1e1ed1a606914cc0.json">童谣</a>；<a href="../../facts/data/faq/0c1805f23c37ee5c.json">转移两端</a>；<a href="../../facts/data/faq/80182b5e290af4bc.json">无指定对象</a></td></tr>
+<tr><td>友好能力完成</td><td>AHR：爱丽丝</td><td>同区所有其他角色各放1希望。</td><td>EX至少1且每轮次数可用，并有适用对象。<a href="../../facts/data/identities/c543bf71c343528d.json">爱丽丝</a></td></tr>
+<tr><td>友好能力完成</td><td>LL：网络名流</td><td>与自身同一初始区域的其他角色，各放1友好及1不安。</td><td>每轮限一次；参照初始区域，不是当前同区。<a href="../../facts/data/identities/d191f3ed7fd74790.json">网络名流</a></td></tr>
+<tr><td>友好能力完成</td><td>LL：密钥</td><td>公开自身身份。</td><td>公开前用于检验隐藏身份候选；身份可靠公开之后，前两轮的出牌限制与延迟死亡已可直接按密钥正文处理，不再当作新的未知身份分支。<a href="../../facts/data/identities/54b474de212701a2.json">密钥</a></td></tr>
+<tr><td>事件完整结算</td><td>MC：当事人为愚者</td><td>清空该卡牌的全部不安。</td><td>需要同一候选同时解释当事人与身份。卡牌死亡仍可能触发；猎奇杀人被截断则不算完成；原本不安为0时可没有可见变化。<a href="../../facts/data/identities/0e9089dadbdd7c93.json">愚者</a>；<a href="../../facts/data/faq/4f701be8966d8585.json">死亡仍清空</a>；<a href="../../facts/data/faq/75bf9f777d1ef926.json">中断不清空</a></td></tr>
+<tr><td>尸体密谋变化</td><td>AHR：魔笛手的任意能力是本次来源</td><td>随后检查所有尸体密谋合计，达到3则主人公死亡。</td><td>这是隐藏来源的续文，不是所有尸体密谋增加都触发魔笛手。主人公保护可能阻止实际死亡。<a href="../../facts/data/identities/9b0007c5b2f0f01d.json">魔笛手</a></td></tr>
+<tr><td>移动或指示物变化</td><td>真实事件／实际选取的子效果尚未确定</td><td>按该候选的完整效果继续：失踪的移动→版图密谋；不安扩散的不安→另一角色密谋；遗失物的密谋→当事人移动；次元歪曲的不安→另一角色友好等。</td><td>仅当来源或分支未由公开信息确定时纳入。阴谋活动可选择连续杀人／失踪，空想事件有多个效果分支；伪造事件的公开名也不能直接证明真实事件。<a href="../../facts/data/incidents/87585683d033f2fe.json">阴谋活动</a>；<a href="../../facts/data/incidents/3bcbc2828aa94719.json">空想事件</a>；<a href="../../facts/data/incidents/5b5a4b8cdb15bad6.json">伪造事件</a>；<a href="../../facts/data/incidents/e039b22845e91187.json">遗失物</a>；<a href="../../facts/data/incidents/90032f434a8a48a1.json">次元歪曲</a></td></tr>
+<tr><td>LL已沟通增加；或指定阶段内与胜利资格有关的状态变化</td><td>隐藏规则X：神话收集者；隐藏规则Y／关键人物关系：最终计划</td><td>主人公能力阶段可能立即满足B特殊胜利；相关希望变化可改变背叛者资格，影响是否胜利。</td><td>需同时满足累计6枚、启用该规则、B仍为背叛者。第6枚沟通先于友好效果执行，可能直接阻止能力继续。不能提前使用尚未执行的放希望效果。回合结束A的已死亡门槛属已有死亡分支。<a href="../../facts/data/rules/557be7ad31dea2bb.json">神话收集者</a>；<a href="../../facts/data/rules/303729c5923728b8.json">最终计划</a>；<a href="../../facts/data/faq/80829b9e714440e3.json">第6枚沟通时点</a></td></tr>
+</tbody></table></div>
+<p><strong>最主要的非死亡隐藏反应，是“友好能力完成→隐藏身份后继”与“事件完成→愚者清不安”。</strong>其余须区分隐藏来源续文、隐藏规则的阶段常驻胜利，以及只改变状态而暂不产生公示的常驻效果。</p>
+<p>已经可靠公开的身份或规则不再需要猜测是否存在，但仍执行其后继；“原本写在非公开表”不等于整局都未知。这里以处理当前记录时掌握的信息为准。</p>
+</section>
+<section id="phenomena"><h2>2. 已确认：按看到的首现象判断</h2>
+<div class="scroll"><table><thead><tr><th>首现象</th><th>需要检查的隐藏后继</th><th>可以终止的边界</th></tr></thead><tbody>
+<tr><td>不安、友好、密谋、护卫、希望、绝望增减／转移／清空</td><td>若由友好能力造成，检查使用者完成时的隐藏身份；若由未确定的事件或能力造成，检查其同批效果与续文。LL另检查适用阶段胜利资格。</td><td>没有通用的“指示物一变就立即发动隐藏阶段能力”。病毒等先更新有效身份；只有到规定时点才发动其阶段能力。</td></tr>
+<tr><td>移动</td><td>若为友好能力结果，检查完成身份后继；若可能是隐藏事件分支，检查失踪等后文。</td><td>当前官方范围未找到“任意角色移动后，独立触发某隐藏身份的新能力”的通用入口。从者跟随是公开特性，归正常结算。</td></tr>
+<tr><td>复活、移除、登场</td><td>若来自友好能力，仍检查完成资格和隐藏身份后继；移除可能使原本潜在的身份后继不再适用。</td><td>未找到独立的“复活后／移除后／登场后”隐藏反应链。更新角色、尸体、在场状态与常驻后再判断。</td></tr>
+<tr><td>EX或EX牌变化</td><td>隐藏规则可能改变有效身份／获得能力；还需看变化是否是未完成来源的一段。</td><td>状态更新不能代替对时点的检查。达到阈值不等于立刻重开已完成的阶段强制窗口。</td></tr>
+<tr><td>身份／规则／当事人等信息公开，授牌／回收，保护与禁行变化</td><td>如果由友好能力造成，仍可能有使用者的隐藏身份完成后继；其他来源检查其续文。</td><td>不按“信息变化”或“资源变化”本身另造通用触发。可靠公开密钥后，密钥后续转为已知处理。</td></tr>
+<tr><td>友好拒绝</td><td>拒绝可作为隐藏特性证据，但没有友好完成后继。</td><td>WM拒绝→EX+1属于公开模组通则，不计作本次所说的隐藏后继。</td></tr>
+<tr><td>事件效果／事件无现象</td><td>检查真实来源、当事人、完整结算及愚者；若来源有其他未确定效果，也须匹配。</td><td>“无现象”不代表隐藏完成能力不存在；条件未满足、数量已经为0或保护替代都可能使其没有新增公示。</td></tr>
+</tbody></table></div>
+<p>“现象种类”只能用于快速筛选可能关联的规则，不能给所有候选共用一个“有／无后继”结论。</p>
+</section>
+<section id="excluded"><h2>3. 已修正：从隐藏后继清单移出的内容</h2>
+<ul>
+<li>从者跟随、教主重复、妹妹调用成人、学者清空后改EX、仙人移动后复活等<strong>已知角色来源的明确文本</strong>，归公开规则正常执行。它们结束后若有隐藏身份反应，仍查第1节。</li>
+<li>WM拒绝增加EX、MC事件发生的通常EX增量、AHR每轮限一次友好完成产生世界移动、LL首次合法友好发动登记沟通等<strong>公开模组通则</strong>，不作为隐藏能力来源候选。</li>
+<li>已经由公开信息确定的事件，其“随后”直接按已知效果执行；只有真实事件、当事人相关条件或实际分支仍未知时，才保留相应隐藏解释。</li>
+<li>妄想扩大病毒、不安定因子、纸老虎、无面者、因果之绊等隐藏常驻，要更新有效身份、能力、特性及资格，但<strong>通常不直接新增可见公示</strong>。它们影响后继判定，不能一律当成即时公示链，也不能省略。</li>
+<li>密钥延迟死亡、AHR世界移动到期EX、绝密报告的轮回结束条件等，保留到期约束；不要求当前公示紧接着出现未来结果。</li>
+</ul>
+<p>依据：<a href="../../facts/text/articles/156717aa7f6b1574.txt">基础规则4.1、4.6—4.8、6.8</a>；<a href="../../facts/data/rules/081aa327f8b5d970.json">妄想扩大病毒</a>；<a href="../../facts/data/faq/e4abf24a9104631d.json">不能重开已过强制窗口</a>。</p>
+</section>
+<section id="solve"><h2>4. 求解器4的判定方式</h2>
+<ol>
+<li><strong>读取首现象及当前公开上下文。</strong>先按已知规则解析公示组、行动牌、公开选择、友好或事件来源进度，确定哪些问题仍需隐藏信息解释。</li>
+<li><strong>为每个隐藏解释检查后继。</strong>同一分支绑定规则Y/X、配置及有效身份、真实事件、当事人、对象、次数和历史；比较该解释产生的同批结果、即时反应与必要续文。</li>
+<li><strong>有后继时继续比对。</strong>使用公开规则处理护卫、替死、保护、下限及同时净变化，得到真正应当公示的结果，不能把原始“杀害”直接等同于“必有死亡公告”。</li>
+<li><strong>无即时后继时可结束当前步骤。</strong>前提是本批结果完整、常驻已更新、所有当前必须后继已处理；原来源续文和延迟任务分别保留。不能从当前盘面无变化推断来源已经完成。</li>
+<li><strong>缺失只排除对应解释。</strong>完整范围中缺失必然可见的后继，才排除该隐藏联合候选；其他能解释首现象的来源仍保留。开放窗口、未知选择、前提未确定时保持待定。</li>
+</ol>
+<p class="lead"><strong>例：</strong>同样看到“不安+1”，普通传谣人解释可能在本步结束；若它来自媒体人的友好能力，而媒体人候选身份是童谣，就必须继续检查指定目标的死亡处理。若目标有护卫，正确后继可能是护卫减少。不能用前一个候选解释加不安，再借另一个候选解释后继。</p>
+<p>实现继续复用<a href="../../packages/engine/src/runtime/model.ts">既有正向规则模型</a>和<a href="../../packages/engine/src/solver4/native-continuation.ts">求解器4延续状态</a>；隐藏／已知是求解时的信息状态，不是另一套游戏规则语言。</p>
+</section>
+<section id="status"><h2>5. 交付与待验证</h2>
+<ul>
+<li><strong>已修正：</strong>本文替换前版宽泛清单，只保留用户所指的隐藏来源后继；公开规则作为正常结算依赖说明。</li>
+<li><strong>未修改：</strong>求解器与facts内容。本次属于规则审阅，未进行求解器4前后结果对照或回归，不能报告求解器测试通过。</li>
+<li><strong>待验证：</strong>实际实现须对照候选判断、联合候选关系和结论依据，覆盖条件两侧、保护替代、其他合法来源、效果出现与完整窗口中效果缺失。</li>
+<li><strong>待确认：</strong>AHR回合结束前置已过后才登记世界移动的到期边界，仍不擅自裁定；涉及路径不能凭未定解释排除候选。</li>
+<li id="validation"><strong>文档自动检查通过：</strong>33个本地链接／页内锚点有效；本机Edge通过file地址加载，1366px与390px视口均显示5节内容，无页面横向溢出或脚本错误；GUI待人类验收。</li>
+</ul>
+<p class="meta">保留同一交付文件，无新增重复方案、一次性脚本、日志或截图。</p>
+</section>
+</main></body></html>

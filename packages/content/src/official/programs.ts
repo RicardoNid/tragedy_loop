@@ -553,17 +553,33 @@ export function plotPrograms(name: string): Ability[] | null {
     case '魔女遗咒':
       return [
         stepAbility('witch-curse', 'loop-start', [
-          choice({ kind: 'cards', where: eq(field('identity'), '魔女') }, [
-            { op: 'curse', target: '$target.initialArea' },
-          ]),
+          choice(
+            {
+              kind: 'cards',
+              where: all(eq(field('identity'), '魔女'), {
+                cmp: 'ne',
+                left: { field: 'initialArea', target: '$it' },
+                right: 'far',
+              }),
+            },
+            [{ op: 'curse', target: '$target.initialArea' }],
+          ),
         ]),
       ];
     case '被诅咒的土地':
       return [
         stepAbility('ghost-curse', 'loop-start', [
-          choice({ kind: 'cards', where: eq(field('identity'), '鬼魂') }, [
-            { op: 'curse', target: '$target.initialArea' },
-          ]),
+          choice(
+            {
+              kind: 'cards',
+              where: all(eq(field('identity'), '鬼魂'), {
+                cmp: 'ne',
+                left: { field: 'initialArea', target: '$it' },
+                right: 'far',
+              }),
+            },
+            [{ op: 'curse', target: '$target.initialArea' }],
+          ),
         ]),
         stepAbility('curse-no-target', 'day-end', [simple(pd)], {
           condition: { flag: 'curse-no-target' },
@@ -889,7 +905,7 @@ export function incidentProgram(name: string): Step[] | null {
         ),
       ];
     case '孤守':
-      return [];
+      return [{ moveOthersFromEffectiveArea: true, effects: [] }];
     case '绝望之暗':
       return [choice(alive(), [add('$target', 'despair', 1)])];
     case '希望之光':

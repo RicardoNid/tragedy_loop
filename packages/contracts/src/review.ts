@@ -32,4 +32,5 @@ export interface MastermindReviewView extends MastermindView {
 
 export interface ReviewSolverInputs {
   solver1: import('./knowledge.js').KnowledgeInput;
+  solver4: import('./solver4-review.js').Solver4ReviewInput;
 }

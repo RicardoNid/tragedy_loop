@@ -75,13 +75,13 @@ export interface EvidenceLog {
   version: number;
 }
 
-/** Absent characters remain in the public roster, with no observed initial area. */
+/** An explicit public roster is complete; an omitted roster reveals only appeared pieces. */
 export function matchesOpeningRoster(state: EngineState, opening: PlayerView) {
   const actual = Object.values(state.characters);
   const roster = opening.roster ?? opening.characters.filter((c) => c.character !== '临时工？');
   return (
     (!opening.territory || state.publicTerritory === opening.territory) &&
-    actual.filter((c) => c.character !== '临时工？').length === roster.length &&
+    (!opening.roster || actual.filter((c) => c.character !== '临时工？').length === roster.length) &&
     roster.every((c) => actual.some((a) => a.id === c.id && a.character === c.character)) &&
     opening.characters.every((c) =>
       actual.some(
@@ -104,6 +104,9 @@ export function matchesOpeningRoster(state: EngineState, opening: PlayerView) {
 /** One setup, persistent alternative-action stack. A witness is not the entire belief frontier. */
 export class HistorySearch {
   private active: Node[] = [];
+  // A public result can arrive before the corresponding own-choice receipt.
+  // Keep a suspended input frontier so a later delivery can resume it.
+  private waiting: Node[] = [];
   private witness?: Node;
   private version = -1;
   private uncertain = false;
@@ -130,6 +133,8 @@ export class HistorySearch {
   }
   private sync() {
     if (this.version === this.evidence.version) return;
+    this.active.push(...this.waiting);
+    this.waiting = [];
     // One engine action can emit several observations. If the saved witness
     // already spans the new prefix, only compare its previously unseen suffix.
     const node = this.witness;
@@ -153,12 +158,12 @@ export class HistorySearch {
     this.sync();
     return this.witness
       ? 'possible'
-      : this.active.length || this.uncertain
+      : this.active.length || this.waiting.length || this.uncertain
         ? 'unknown'
         : 'excluded';
   }
   get blocked() {
-    return this.uncertain && !this.active.length;
+    return (this.uncertain || this.waiting.length > 0) && !this.active.length;
   }
   step() {
     this.sync();
@@ -187,16 +192,24 @@ export class HistorySearch {
       return;
     }
     if (!node.choices || node.choicesVersion !== this.evidence.version) {
+      const guess = pending.kind === 'guess'
+        ? this.publicGuess(node.state, node.normalized.length)
+        : undefined;
+      if (pending.kind === 'guess' && !guess) {
+        this.waiting.push(this.active.pop()!);
+        return;
+      }
       const known = this.evidence.observations
         .slice(node.normalized.length)
         .find((o) => o.type === 'own-choice');
       node.choices =
-        pending.actor !== 'mastermind' && known
+        pending.kind === 'guess'
+          ? (function* () { if (guess!.choice) yield guess!.choice; })()
+          : pending.actor !== 'mastermind' && known
           ? (function* () {
               if (known.data.actor === pending.actor) yield known.data.choice as Choice;
             })()
           : this.hiddenChoices(node.state, node.normalized.length);
-      if (pending.kind === 'guess' && !known) this.uncertain = true;
       node.choicesVersion = this.evidence.version;
       node.tried ??= new Set();
     }
@@ -226,6 +239,43 @@ export class HistorySearch {
         ...normalizeHistory(observations.slice(node.normalized.length)),
       ],
     });
+  }
+  /** Recover only an answer already stated in this pending guess's public output.
+   * A receipt wins when present; native execution still checks every published field.
+   * Never borrow input from another answer, day, loop, or announcement window. */
+  private publicGuess(state: EngineState, offset: number): { choice?: Choice } | undefined {
+    const tail = this.evidence.observations.slice(offset), first = tail[0];
+    if (!first || first.loop !== state.loop || first.day !== state.day ||
+      first.phase !== state.phase || state.phase !== 'final-guess') return;
+    const receipt = (o: Observation) => ({
+      ...(o.data.actor === state.pending!.actor && { choice: o.data.choice as Choice }),
+    });
+    if (first.type === 'own-choice') return receipt(first);
+    if (first.type !== (state.flags['c-guess'] ? 'culprit' : 'identity')) return;
+    let finished = false;
+    for (const o of tail.slice(1)) {
+      if (o.loop !== state.loop || o.day !== state.day) break;
+      if (o.type === 'identity' || o.type === 'culprit') break;
+      if (o.type === 'boundary') {
+        const closure = o.completion;
+        if (finished || o.phase !== 'finished' || closure?.scope !== 'window' ||
+          closure.loop !== state.loop || closure.day !== state.day || closure.phase !== state.phase) break;
+        finished = true;
+      }
+      if (o.phase !== (finished ? 'finished' : state.phase)) break;
+      if (o.type === 'own-choice') return receipt(o);
+    }
+    if (state.flags['c-guess']) {
+      const answers = first.data.guesses;
+      if (!answers || typeof answers !== 'object' || Array.isArray(answers) ||
+        !Object.values(answers).every((answer) => typeof answer === 'string')) return;
+      return { choice: { kind: 'guess-culprits', answers: answers as Record<string, string> } };
+    }
+    const { character, guess, reverseGuess } = first.data;
+    if (typeof character !== 'string' || typeof guess !== 'string' ||
+      (reverseGuess !== undefined && typeof reverseGuess !== 'string')) return;
+    return { choice: { kind: 'guess', character, identity: guess,
+      ...(reverseGuess === undefined ? {} : { reverseIdentity: reverseGuess }) } };
   }
   private *hiddenChoices(state: EngineState, offset: number): Generator<Choice> {
     if (state.pending?.kind !== 'cards' || state.pending.actor !== 'mastermind') {
@@ -270,6 +320,13 @@ export class HistorySearch {
     yield* place(0, []);
   }
   get nodes() {
-    return this.active.length + (this.witness ? 1 : 0);
+    return this.active.length + this.waiting.length + (this.witness ? 1 : 0);
+  }
+  /** Trusted simulation only. Prefix compatibility can stop in the middle of
+   * a delivery. Such a state cannot be used as a decision checkpoint. */
+  copyMatchedState() {
+    if (this.result !== 'possible' || !this.witness ||
+        this.witness.normalized.length !== this.evidence.normalized.length) return;
+    return structuredClone(this.witness.state);
   }
 }

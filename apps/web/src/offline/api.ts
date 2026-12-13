@@ -1,6 +1,7 @@
 import { withRunLog } from '../review-log';
 import ReviewWorker from './game.worker?worker&inline';
 import type { Reply, ReviewApi } from './messages';
+import { closeSolver4, localSolver4 } from './solver4-client';
 
 let worker: Worker | undefined;
 let sequence = 0;
@@ -36,11 +37,10 @@ function call<K extends keyof ReviewApi>(method: K, ...args: Parameters<ReviewAp
   });
 }
 const transport: ReviewApi = {
-  solution3: (...args) => call('solution3', ...args),
-  publicOpening: (...args) => call('publicOpening', ...args),
   solverInputs: (...args) => call('solverInputs', ...args),
   engineTrace: (...args) => call('engineTrace', ...args),
-  create: (...args) => call('create', ...args),
+  create: async (...args) => { const result = await call('create', ...args); closeSolver4(); return result; },
+  solver4: async (id) => localSolver4(id, (await call('solverInputs', id)).solver4),
   turn: (...args) => call('turn', ...args),
   view: (...args) => call('view', ...args),
   submit: (...args) => call('submit', ...args),

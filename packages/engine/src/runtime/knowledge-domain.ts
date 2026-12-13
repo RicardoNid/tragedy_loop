@@ -1,9 +1,6 @@
 import { lifecycle } from './shared-lifecycle.js';
 import {
-  initialRoleViolation,
-  requiredAttribute,
   culpritRequirement,
-  oppositeSexAttributes,
 } from './setup-rules.js';
 import type { GameSetup, Observation, PlayerView } from '../../../contracts/src/game.js';
 import { BOARDS, zeroCounters, type Effect, type RulePack, type Step } from './model.js';
@@ -15,9 +12,11 @@ import {
   exactlyOne,
   atLeastOne,
   relation,
+  programConstraint,
   type Domains,
   type PropagationStats,
 } from './knowledge-constraints.js';
+import { cachedModuleSetup, type ModuleSetup } from './module-setup.js';
 
 export interface Profile {
   id: string;
@@ -120,6 +119,22 @@ export function publicRoster(pack: RulePack, opening: PlayerView) {
     )
     .filter((c) => c.character !== '临时工？');
 }
+/** Publicly determined native card instances, distinct from configured slots.
+ * Reserved replacements inherit one existing slot; they never add a new
+ * identity, culprit or unknown-arrival variable. */
+export function publicCardStates(pack: RulePack, opening: PlayerView): PlayerView['characters'] {
+  const states = publicRoster(pack, opening).map(c => structuredClone(c));
+  for (const original of publicRoster(pack, opening)) {
+    const replacement = pack.characters[original.character]?.construction?.replacement;
+    if (!replacement) continue;
+    const id = original.id + replacement.idSuffix;
+    states.push(structuredClone(opening.characters.find(c => c.id === id) ?? {
+      id, character: replacement.character, area: replacement.area,
+      status: 'absent' as const, counters: zeroCounters(),
+    }));
+  }
+  return states;
+}
 export interface Target {
   key: string;
   value: string;
@@ -129,344 +144,236 @@ export function targetValues(key: string, values: Iterable<string>) {
   return new Set([...values].map(key.startsWith('identity:') ? shownIdentity : (v) => v));
 }
 
-/** Rule combinations are small disjoint constraint profiles, not full character/incident assignments. */
+/** Bind roster/schedule variables to reusable module templates. Mutable game
+ * domains and propagation remain separate from shared compilation data. */
 export function buildProfiles(
   pack: RulePack,
   opening: PlayerView,
   stats: PropagationStats,
+  options: { compileOnly?: boolean; moduleSetup?: ModuleSetup } = {},
 ): Profile[] {
   const roster = publicRoster(pack, opening);
   const ordinary = roster.filter((c) => !['模仿犯', '局外人'].includes(c.character));
-  const ys = Object.values(pack.plots).filter((p) => p.type === 'Y');
-  const xs = Object.values(pack.plots).filter((p) => p.type === 'X');
-  const xSets =
-    pack.setupRules.xSlots === 1
-      ? xs.map((x) => [x])
-      : xs.flatMap((x, i) => xs.slice(i + 1).map((z) => [x, z]));
+  const compiled = options.moduleSetup ?? cachedModuleSetup(pack);
   const profiles: Profile[] = [];
-  for (const y of ys)
-    for (const xSet of xSets) {
-      const pool: Record<string, number> = {};
-      for (const p of [y, ...xSet])
-        for (const [name, count] of Object.entries(p.identities))
-          pool[name] = Math.min((pool[name] ?? 0) + count, pack.identities[name]?.max ?? Infinity);
-      const pairs = [y, ...xSet].flatMap((p) => (p.pair ? [p.pair.join('/')] : []));
-      const inherent = { ...pool };
-      for (const pair of pairs) pool[pair] = (pool[pair] ?? 0) + 1;
-      const additions: GameSetup['secretAddition'][] = xSet.some((p) => p.name === '捏造的秘密')
-        ? [undefined, '杀手', '主谋', '因果残片']
-        : [undefined];
-      for (const secretAddition of additions) {
-        if (secretAddition && (pool[secretAddition] || !pack.identities[secretAddition])) continue;
-        for (let mobs = 0; mobs <= (pool[pack.setupRules.optionalQuota] ?? 0); mobs++) {
-          const counts: Record<string, number> = {
-            ...pool,
-            ...(secretAddition && { [secretAddition]: 1 }),
-            [pack.setupRules.optionalQuota]: mobs,
-          };
-          const required = Object.values(counts).reduce((sum, n) => sum + n, 0);
-          if (required > ordinary.length) continue;
-          counts['平民'] = (counts['平民'] ?? 0) + ordinary.length - required;
-          const slots = Object.entries(counts).flatMap(([name, n]) => Array<string>(n).fill(name));
-          const domains: Domains = new Map();
-          const allRoles = Object.keys(pack.identities).filter(
-            (id) => pack.identities[id]!.supported,
-          );
-          const selectedX = xSet.map((p) => p.name);
-          const eligible = (character: string, identity: string) => {
-            const attr = requiredAttribute(pack,y.name, selectedX, character, baseIdentity(identity));
-            return (
-              (!attr || pack.characters[character]?.attributes.includes(attr)) &&
-              !initialRoleViolation(
-                pack,
-                y.name,
-                character,
-                baseIdentity(identity),
-                reverseFace(identity),
-              )
-            );
-          };
-          for (const c of roster) {
-            if (!opening.characters.some((visible) => visible.id === c.id))
-              domains.set(`area:${c.id}`, new Set(pack.characters[c.character]?.initial ?? []));
-            let roles =
-              c.character === '局外人'
-                ? allRoles.filter(
-                    (r) =>
-                      r !== '平民' &&
-                      r !== '因果残片' &&
-                      !inherent[r] &&
-                      !pairs.some((p) => p.split('/').includes(r)),
-                  )
-                : c.character === '模仿犯'
-                  ? [...allRoles, ...pairs]
-                  : [...new Set(slots)];
-            if (opening.anniversary && roles.includes('平民')) roles = [...roles, fragment];
-            domains.set(`identity:${c.id}`, new Set(roles.filter((r) => eligible(c.character, r))));
-            if (c.character === '模仿犯')
-              domains.set(
-                `copy:${c.id}`,
-                new Set(roster.filter((t) => t.id !== c.id).map((t) => t.id)),
-              );
-            if (c.character === '转校生')
-              domains.set(
-                `enterDay:${c.id}`,
-                new Set(
-                  c.status === 'absent'
-                    ? Array.from({ length: opening.days }, (_, i) => String(i + 1))
-                    : [],
-                ),
-              );
-            else if (c.character === '神灵')
-              domains.set(
-                `enterLoop:${c.id}`,
-                new Set(
-                  Array.from({ length: opening.loops }, (_, i) => i + 1)
-                    .filter((n) => c.status === (n > 1 ? 'absent' : 'alive'))
-                    .map(String),
-                ),
-              );
-            else if (c.status !== 'alive') domains.set(`invalid:${c.id}`, new Set());
-            if (pack.characters[c.character]?.abilityArea?.publicMarker === 'territory')
-              domains.set(
-                `territory:${c.id}`,
-                new Set(opening.territory ? [opening.territory] : BOARDS),
-              );
-          }
-          if (xSet.some((p) => p.name === '疯狂的真相')) {
-            if (!roster.some((c) => c.character === '情报商')) continue;
-            domains.set('alternateY', new Set(ys.filter((p) => p !== y).map((p) => p.name)));
-          }
-          if (secretAddition) domains.set('secretAddition', new Set([secretAddition]));
-          if (pack.module === 'WM') domains.set('firstX', new Set(selectedX));
-          if (pack.module === 'LL')
-            domains.set('privateRoles', new Set(['ABC', 'ACB', 'BAC', 'BCA', 'CAB', 'CBA']));
-          for (const e of opening.incidents) {
-            const types = [
-              e.name,
-              ...(pack.incidents[lifecycle.incident.disguised] &&
-              e.name !== lifecycle.incident.disguised
-                ? [lifecycle.incident.disguised]
-                : []),
-            ].filter((name) => pack.incidents[name]?.supported);
-            domains.set(`event:${e.day}`, new Set(types));
-            domains.set(
-              `culprit:${e.day}`,
-              new Set(
-                types.flatMap((name) =>
-                  pack.incidents[name]?.crowdThreshold !== undefined
-                    ? BOARDS
-                    : roster.map((c) => c.id),
-                ),
-              ),
-            );
-          }
-          const store = new ConstraintStore(domains, stats);
-          store.add(
-            allocation(
-              ordinary.map((c) => `identity:${c.id}`),
-              slots,
-              slotIdentity,
-            ),
-          );
-          if (pairs.length) {
-            for (const c of roster) {
-              const key = 'identity:' + c.id,
-                reverse = 'reverse:' + c.id;
-              store.domains.set(
-                reverse,
-                new Set([...store.values(key)].map((v) => reverseFace(v) ?? '无')),
-              );
-              store.add(
-                relation(
-                  'paired-slot',
-                  key,
-                  reverse,
-                  (v, side) => (reverseFace(v) ?? '无') === side,
-                ),
-              );
-            }
-          }
-          if (opening.anniversary)
-            store.add(
-              exactlyOne(
-                roster.map((c) => `identity:${c.id}`),
-                fragment,
-              ),
-            );
-          for (const c of roster.filter((c) => c.character === '模仿犯')) {
-            const role = `identity:${c.id}`,
-              copy = `copy:${c.id}`;
-            store.add({
-              name: 'copycat',
-              reads: [copy, ...roster.map((c) => `identity:${c.id}`)],
-              revise(s) {
-                s.narrow(
-                  copy,
-                  [...s.values(copy)].filter((id) =>
-                    [...s.values(`identity:${id}`)].some((r) =>
-                      [...s.values(role)].some((v) => slotIdentity(r) === slotIdentity(v)),
-                    ),
-                  ),
-                );
-                s.narrow(
-                  role,
-                  [...s.values(role)].filter((v) =>
-                    [...s.values(copy)].some((id) =>
-                      [...s.values(`identity:${id}`)].some(
-                        (r) => slotIdentity(v) === slotIdentity(r),
-                      ),
-                    ),
-                  ),
-                );
-                if (s.values(copy).size === 1) {
-                  const key = `identity:${[...s.values(copy)][0]}`;
-                  s.narrow(
-                    key,
-                    [...s.values(key)].filter((r) =>
-                      [...s.values(role)].some((v) => slotIdentity(r) === slotIdentity(v)),
-                    ),
-                  );
-                }
-              },
-            });
-          }
-          for (const e of opening.incidents)
-            store.add(
-              relation('incident-kind', `event:${e.day}`, `culprit:${e.day}`, (type, culprit) =>
-                pack.incidents[type]?.crowdThreshold !== undefined
-                  ? BOARDS.includes(culprit as (typeof BOARDS)[number])
-                  : roster.some((c) => c.id === culprit),
-              ),
-            );
-          if (
-            opening.incidents.every((e) =>
-              [...store.values(`event:${e.day}`)].every(
-                (name) =>
-                  name !== lifecycle.incident.repeatCulprit &&
-                  pack.incidents[name]?.crowdThreshold === undefined,
-              ),
-            )
-          )
-            store.add(
-              allocation(
-                opening.incidents.map((e) => `culprit:${e.day}`),
-                roster.map((c) => c.id),
-                (v) => v,
-                false,
-              ),
-            );
-          for (let i = 0; i < opening.incidents.length; i++)
-            for (const b of opening.incidents.slice(i + 1)) {
-              const a = opening.incidents[i]!;
-              const keys = [
-                `event:${a.day}`,
-                `culprit:${a.day}`,
-                `event:${b.day}`,
-                `culprit:${b.day}`,
-              ];
-              store.add({
-                name: 'culprit-reuse',
-                reads: keys,
-                revise(s) {
-                  const supports = keys.map(() => new Set<string>());
-                  for (const at of s.values(keys[0]!))
-                    for (const ac of s.values(keys[1]!))
-                      for (const bt of s.values(keys[2]!))
-                        for (const bc of s.values(keys[3]!)) {
-                          if (
-                            ac === bc &&
-                            !BOARDS.includes(ac as (typeof BOARDS)[number]) &&
-                            (at !== lifecycle.incident.repeatCulprit ||
-                              bt !== lifecycle.incident.repeatCulprit)
-                          )
-                            continue;
-                          [at, ac, bt, bc].forEach((v, i) => supports[i]!.add(v));
-                        }
-                  keys.forEach((key, i) => s.narrow(key, supports[i]!));
-                },
-              });
-            }
-          if (selectedX.includes('灭亡讴歌'))
-            store.add(
-              atLeastOne(
-                opening.incidents.map((e) => 'event:' + e.day),
-                '自杀',
-              ),
-            );
-          if (selectedX.includes('捏造的秘密')) {
-            const keys = roster.map((c) => 'identity:' + c.id);
-            if (!secretAddition) store.add(atLeastOne(keys, '密钥'));
-            else
-              for (const key of keys)
-                store.narrow(
-                  key,
-                  [...store.values(key)].filter((v) => v !== '密钥'),
-                );
-          }
-          if (y.name === '高贵的血族') {
-            const actors = roster.filter((c) => c.character !== '局外人');
-            for (const [i, first] of actors.entries())
-              for (const second of actors.slice(i + 1)) {
-                if (oppositeSexAttributes(pack, first.character, second.character)) continue;
-                store.add(
-                  relation(
-                    'bloodline',
-                    'identity:' + first.id,
-                    'identity:' + second.id,
-                    (a, b) =>
-                      !(a === '关键人物' && b === '吸血鬼') &&
-                      !(a === '吸血鬼' && b === '关键人物'),
-                  ),
-                );
-              }
-          }
-          const days = opening.incidents.map((e) => 'culprit:' + e.day);
-          for (const c of roster) {
-            const key = 'identity:' + c.id;
-            const requirement = (v: string) => culpritRequirement(pack,baseIdentity(v), reverseFace(v));
-            if (![...store.values(key)].some(requirement)) continue;
-            store.add({
-              name: 'scheduled-culprit',
-              reads: [key, ...days],
-              revise(s) {
-                const possible = days.filter((d) => s.values(d).has(c.id));
-                const fixed = possible.some((d) => s.values(d).size === 1);
-                s.narrow(
-                  key,
-                  [...s.values(key)].filter((v) => {
-                    const mode = requirement(v);
-                    return mode === 'required'
-                      ? possible.length > 0
-                      : mode !== 'forbidden' || !fixed;
-                  }),
-                );
-                const modes = new Set([...s.values(key)].map(requirement));
-                if (modes.size === 1 && modes.has('required') && possible.length === 1)
-                  s.narrow(possible[0]!, [c.id]);
-                if (modes.size === 1 && modes.has('forbidden'))
-                  for (const d of possible)
-                    s.narrow(
-                      d,
-                      [...s.values(d)].filter((id) => id !== c.id),
-                    );
-              },
-            });
-          }
-          store.finishSetup();
-          if (store.propagate())
-            profiles.push({
-              id: `${y.name}|${xSet.map((x) => x.name).join('|')}|${mobs}|${secretAddition ?? ''}`,
-              secretAddition,
-              y: y.name,
-              x: xSet.map((x) => x.name),
-              identityCounts: counts,
-              store,
-              active: true,
-            });
-        }
+  for (const template of compiled.profiles) {
+    const { pairs, secretAddition, required, x: selectedX } = template;
+    const counts: Record<string, number> = { ...template.counts };
+    if (required > ordinary.length) continue;
+    counts['平民'] = (counts['平民'] ?? 0) + ordinary.length - required;
+    const slots = Object.entries(counts).flatMap(([name, n]) => Array<string>(n).fill(name));
+    const domains: Domains = new Map();
+    for (const c of roster) {
+      if (!opening.characters.some((visible) => visible.id === c.id))
+        domains.set(`area:${c.id}`, new Set(pack.characters[c.character]?.initial ?? []));
+      const roleDomain = compiled.layouts[template.roles]![c.character]?.[ordinary.length > required ? 1 : 0];
+      domains.set(`identity:${c.id}`, new Set(roleDomain === undefined ? [] : compiled.domains[roleDomain]));
+      if (c.character === '模仿犯')
+        domains.set(
+          `copy:${c.id}`,
+          new Set(roster.filter((t) => t.id !== c.id).map((t) => t.id)),
+        );
+      if (c.character === '转校生')
+        domains.set(
+          `enterDay:${c.id}`,
+          new Set(
+            c.status === 'absent'
+              ? Array.from({ length: opening.days }, (_, i) => String(i + 1))
+              : [],
+          ),
+        );
+      else if (c.character === '神灵')
+        domains.set(
+          `enterLoop:${c.id}`,
+          new Set(
+            Array.from({ length: opening.loops }, (_, i) => i + 1)
+              .filter((n) => c.status === (n > 1 ? 'absent' : 'alive'))
+              .map(String),
+          ),
+        );
+      else if (c.status !== 'alive') domains.set(`invalid:${c.id}`, new Set());
+      if (pack.characters[c.character]?.abilityArea?.publicMarker === 'territory')
+        domains.set(
+          `territory:${c.id}`,
+          new Set(opening.territory ? [opening.territory] : BOARDS),
+        );
+    }
+    if (selectedX.includes('疯狂的真相')) {
+      if (!roster.some((c) => c.character === '情报商')) continue;
+      domains.set('alternateY', new Set(compiled.ys.filter(name => name !== template.y)));
+    }
+    if (secretAddition) domains.set('secretAddition', new Set([secretAddition]));
+    if (pack.module === 'WM') domains.set('firstX', new Set(selectedX));
+    if (pack.module === 'LL')
+      domains.set('privateRoles', new Set(['ABC', 'ACB', 'BAC', 'BCA', 'CAB', 'CBA']));
+    for (const e of opening.incidents) {
+      const types = [
+        e.name,
+        ...(pack.incidents[lifecycle.incident.disguised] &&
+        e.name !== lifecycle.incident.disguised
+          ? [lifecycle.incident.disguised]
+          : []),
+      ].filter((name) => pack.incidents[name]?.supported);
+      domains.set(`event:${e.day}`, new Set(types));
+      domains.set(
+        `culprit:${e.day}`,
+        new Set(
+          types.flatMap((name) =>
+            pack.incidents[name]?.crowdThreshold !== undefined
+              ? BOARDS
+              : roster.map((c) => c.id),
+          ),
+        ),
+      );
+    }
+    const store = new ConstraintStore(domains, stats);
+    store.add(
+      allocation(
+        ordinary.map((c) => `identity:${c.id}`),
+        slots,
+        slotIdentity,
+      ),
+    );
+    if (pairs.length) {
+      for (const c of roster) {
+        const key = 'identity:' + c.id,
+          reverse = 'reverse:' + c.id;
+        store.domains.set(
+          reverse,
+          new Set([...store.values(key)].map((v) => reverseFace(v) ?? '无')),
+        );
+        store.add(
+          relation(
+            'paired-slot',
+            key,
+            reverse,
+            (v, side) => (reverseFace(v) ?? '无') === side,
+          ),
+        );
       }
     }
+    if (opening.anniversary && counts['平民'])
+      store.add(
+        exactlyOne(
+          roster.map((c) => `identity:${c.id}`),
+          fragment,
+        ),
+      );
+    for (const c of roster.filter((c) => c.character === '模仿犯')) {
+      const role = `identity:${c.id}`,
+        copy = `copy:${c.id}`;
+      store.add(programConstraint('copycat', {
+        kind: 'copy', key: role, target: copy,
+        choices: Object.fromEntries(roster.filter(t => t.id !== c.id).map(t => [t.id, `identity:${t.id}`])),
+        faces: Object.fromEntries([...store.domains].filter(([k]) => k.startsWith('identity:'))
+          .flatMap(([, values]) => [...values].map(v => [v, slotIdentity(v)]))),
+      }, pack.characters[c.character]?.construction));
+    }
+    for (const e of opening.incidents)
+      store.add(
+        relation('incident-kind', `event:${e.day}`, `culprit:${e.day}`, (type, culprit) =>
+          pack.incidents[type]?.crowdThreshold !== undefined
+            ? BOARDS.includes(culprit as (typeof BOARDS)[number])
+            : roster.some((c) => c.id === culprit),
+        ),
+      );
+    const distinctCulprits = opening.incidents.every((e) =>
+      [...store.values(`event:${e.day}`)].every(
+        (name) =>
+          name !== lifecycle.incident.repeatCulprit &&
+          pack.incidents[name]?.crowdThreshold === undefined,
+      ),
+    );
+    if (distinctCulprits)
+      store.add(
+        allocation(
+          opening.incidents.map((e) => `culprit:${e.day}`),
+          roster.map((c) => c.id),
+          (v) => v,
+          false,
+        ),
+      );
+    // The matching constraint already enforces every pair when all
+    // incidents use distinct characters. Keep the conditional tables for
+    // domains permitting repeated-killer or crowd exceptions only.
+    if (!distinctCulprits) for (let i = 0; i < opening.incidents.length; i++)
+      for (const b of opening.incidents.slice(i + 1)) {
+        const a = opening.incidents[i]!;
+        const keys = [
+          `event:${a.day}`,
+          `culprit:${a.day}`,
+          `event:${b.day}`,
+          `culprit:${b.day}`,
+        ];
+        const rows: Record<string,string[]>[] = [];
+        for (const at of store.values(keys[0]!)) for (const ac of store.values(keys[1]!))
+          for (const bt of store.values(keys[2]!)) for (const bc of store.values(keys[3]!)) {
+            if (ac === bc && !BOARDS.includes(ac as (typeof BOARDS)[number]) &&
+              (at !== lifecycle.incident.repeatCulprit || bt !== lifecycle.incident.repeatCulprit)) continue;
+            rows.push(Object.fromEntries([at,ac,bt,bc].map((v,i) => [keys[i]!, [v]])));
+          }
+        store.add(programConstraint('culprit-reuse', {kind:'table', keys, rows}));
+      }
+    if (selectedX.includes('灭亡讴歌'))
+      store.add(
+        atLeastOne(
+          opening.incidents.map((e) => 'event:' + e.day),
+          '自杀',
+        ),
+      );
+    if (selectedX.includes('捏造的秘密')) {
+      const keys = roster.map((c) => 'identity:' + c.id);
+      if (!secretAddition) store.add(atLeastOne(keys, '密钥'));
+      else
+        for (const key of keys)
+          store.narrow(
+            key,
+            [...store.values(key)].filter((v) => v !== '密钥'),
+          );
+    }
+    for (const [ruleIndex, rule] of (pack.setupRules.oppositeAttributes ?? []).entries()) {
+      if (![template.y, ...selectedX].includes(rule.plot)) continue;
+      const actors = roster.filter(c => !rule.except.includes(c.character));
+      for (const [i, first] of actors.entries())
+        for (const second of actors.slice(i + 1)) {
+          const tags = (name: string, group: string[]) => group.some(tag => pack.characters[name]?.attributes.includes(tag));
+          if ((tags(first.character, rule.groups[0]) && tags(second.character, rule.groups[1])) ||
+              (tags(first.character, rule.groups[1]) && tags(second.character, rule.groups[0]))) continue;
+          store.add(
+            relation(
+              `setup-opposite-attributes:${ruleIndex}`,
+              'identity:' + first.id,
+              'identity:' + second.id,
+              (a, b) =>
+                !(a === rule.identities[0] && b === rule.identities[1]) &&
+                !(a === rule.identities[1] && b === rule.identities[0]),
+              { kind: 'setup-declaration', path: `/setupRules/oppositeAttributes/${ruleIndex}`, plot: rule.plot },
+            ),
+          );
+        }
+    }
+    const days = opening.incidents.map((e) => 'culprit:' + e.day);
+    for (const c of roster) {
+      const key = 'identity:' + c.id;
+      const requirement = (v: string) => culpritRequirement(pack,baseIdentity(v), reverseFace(v));
+      if (![...store.values(key)].some(requirement)) continue;
+      store.add(programConstraint('scheduled-culprit', {
+        kind: 'conditional-cardinality', key, keys: days, value: c.id,
+        modes: Object.fromEntries([...store.values(key)].map(v => [v, requirement(v) ?? 'free'])),
+      }));
+    }
+    store.finishSetup();
+    if (options.compileOnly || store.propagate())
+      profiles.push({
+        id: template.id,
+        secretAddition,
+        y: template.y,
+        x: [...selectedX],
+        identityCounts: counts,
+        store,
+        active: true,
+      });
+  }
   return profiles;
 }
 
@@ -498,18 +405,23 @@ export function applyDisclosure(
   ex?: number,
 ) {
   const d = o.data;
-  if (o.type === 'rule' && typeof d.rule === 'string')
-    return [profile.y, ...profile.x].includes(d.rule);
+  const bind = (key:string,allowed:string[]) => profile.store.apply(`disclosure:${o.sequence}:${key}`,
+    {kind:'table',keys:[key],rows:[{[key]:allowed}]}, {record:o,identityRead:'possible-effective-forms'});
+  if (o.type === 'rule' && typeof d.rule === 'string') {
+    if (![profile.y,...profile.x].includes(d.rule))
+      profile.store.apply(`disclosure:${o.sequence}:plot`,{kind:'table',keys:[],rows:[]},{record:o});
+    return profile.store.consistent;
+  }
   if (o.type === 'culprit' && typeof d.culprit === 'string') {
     const key = `culprit:${d.day}`;
-    if (profile.store.domains.has(key)) profile.store.narrow(key, [d.culprit]);
+    if (profile.store.domains.has(key)) bind(key, [d.culprit]);
   }
   if (o.type === 'identity' && typeof d.identity === 'string' && typeof d.character === 'string') {
     const c = (opening.roster ?? opening.characters).find((c) => c.id === d.character);
     const key = `identity:${d.character}`;
     // Temporary-worker replacement and temporal virus identity are never equated with initial identity.
     if (c && !['临时工', '临时工？'].includes(c.character) && profile.store.domains.has(key))
-      profile.store.narrow(
+      bind(
         key,
         [...profile.store.values(key)].filter((r) =>
           possibleForms(profile, r, ex).some(

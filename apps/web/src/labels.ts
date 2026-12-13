@@ -90,6 +90,7 @@ export const labels: Record<string, string> = {
   'office-worker': '揭示自身身份',
   'doctor-counter': '调整不安',
   'doctor-free': '解除住院限制',
+  'doctor-release': '解除住院限制',
   nurse: '减少不安',
   'media-paranoia': '增加不安',
   'media-intrigue': '增加密谋',
@@ -145,6 +146,10 @@ export function readable(value: unknown, view: PlayerView): string {
   if (typeof value === 'string') return name(value, view);
   if (Array.isArray(value)) return value.map((v) => readable(v, view)).join('、');
   if (value && typeof value === 'object') {
+    if ('incidentCompleted' in value && value.incidentCompleted === true)
+      return '事件结算完成';
+    if ('goodwillCompleted' in value && typeof value.goodwillCompleted === 'string')
+      return `${name(value.goodwillCompleted, view)}的友好能力结算完毕`;
     const keys: Record<string, string> = {
       counter: '指示物',
       amount: '数量',
@@ -157,6 +162,7 @@ export function readable(value: unknown, view: PlayerView): string {
       area: '区域',
       guess: '回答',
       identity: '身份',
+      curses: '诅咒牌处理',
     };
     return Object.entries(value)
       .map(([k, v]) => `${keys[k] ? keys[k] + '：' : ''}${readable(v, view)}`)

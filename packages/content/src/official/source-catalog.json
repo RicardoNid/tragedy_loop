@@ -4548,7 +4548,7 @@
       "kind": "rules",
       "module": "FS",
       "source": "facts/data/rules/4ccfefbd4e7a33e6.json",
-      "sha256": "ab4d1c22d0e5d632e4d14f5537ec01c6fdb97183f30d987b0c10acc934ecaf6d",
+      "sha256": "10bb066aede26bc5dfa9ddb65c708c82398937628dc0fe664d082e8db99155cf",
       "fields": {
         "ruleType": "Y",
         "identityCounts": {
@@ -4656,7 +4656,7 @@
       "kind": "rules",
       "module": "FS",
       "source": "facts/data/rules/0b496a30dc97c633.json",
-      "sha256": "c4918c173f48c0787430d6a4acc2d7a41d0a81bcb9d6aa9cef24cc35e44002cc",
+      "sha256": "e4e6947652c4e169eabbd7562690841a01e03fc8a08f0bf81b72253ac6afd0a3",
       "fields": {
         "ruleType": "X",
         "identityCounts": {
@@ -4941,31 +4941,36 @@
       "kind": "identities",
       "module": "FS",
       "source": "facts/data/identities/7024076fc96e0d67.json",
-      "sha256": "6bb77d724cb1bc9832542849a5f38c71fd0f9acc4f0e50d6198ee3f70adcde57",
+      "sha256": "c24c1be682113caf3e36c6fd4db80244ec8963e387bba31512ec7f78b8470c3a",
       "fields": {
         "max": "",
         "traits": "无视友好",
-        "abilities": [
-          "待校对。"
-        ]
+        "abilities": []
       },
       "provenance": {
         "max": {
           "provider": "wiki",
           "url": "https://tragedyrooper.fandom.com/zh/wiki/First_Steps",
           "snapshot": "sources/wiki/pages/7bcd897f011ed91f.json",
-          "capturedAt": "2026-09-27T03:29:36.530Z"
+          "capturedAt": "2026-09-27T03:29:36.530Z",
+          "status": "reviewed",
+          "review": "canonical/identity-reviews.json"
         },
         "traits": {
           "provider": "wiki",
           "url": "https://tragedyrooper.fandom.com/zh/wiki/First_Steps",
           "snapshot": "sources/wiki/pages/7bcd897f011ed91f.json",
-          "capturedAt": "2026-09-27T03:29:36.530Z"
+          "capturedAt": "2026-09-27T03:29:36.530Z",
+          "status": "reviewed",
+          "review": "canonical/identity-reviews.json"
         },
         "abilities": {
-          "provider": "ricardo",
-          "path": "sources/ricardo/reference/module/modules/first-steps.md",
-          "status": "draft_needs_human_review"
+          "provider": "wiki",
+          "url": "https://tragedyrooper.fandom.com/zh/wiki/First_Steps",
+          "snapshot": "sources/wiki/pages/7bcd897f011ed91f.json",
+          "capturedAt": "2026-09-27T03:29:36.530Z",
+          "status": "reviewed",
+          "review": "canonical/identity-reviews.json"
         }
       }
     },

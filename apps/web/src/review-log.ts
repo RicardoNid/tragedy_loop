@@ -1,12 +1,22 @@
-import type { PlayerView } from '../../../packages/contracts/src/game';
 import type { KnowledgeView } from '../../../packages/contracts/src/knowledge';
 import type { ReviewEngineTrace, ReviewSolverInputs } from '../../../packages/contracts/src/review';
+import type { Solver4ReviewView } from '../../../packages/contracts/src/solver4-review';
+import { saveRunJson } from './review-json';
+
+type SolverResults = { solver1?: KnowledgeView; solver4?: Omit<Solver4ReviewView, 'relation'> };
+const solverResults = new Map<string, Record<number, SolverResults>>();
+const uiState = new Map<string, Record<string, unknown>>();
+export function getReviewSolverResults(gameId: string) {
+  return structuredClone(solverResults.get(gameId) ?? {});
+}
 
 interface Entry {
   id: string;
   updated: number;
   started?: number;
   engine?: ReviewEngineTrace;
+  solverInputs?: ReviewSolverInputs;
+  solverResults?: Record<number, SolverResults>;
   checkpoints: {
     command: number;
     revision: number;
@@ -15,6 +25,7 @@ interface Entry {
   }[];
   calculations: NonNullable<KnowledgeView['calculationTrace']>;
   passes: Record<number, KnowledgeView>;
+  ui?: Record<string, unknown>;
 }
 interface RunCall {
   id: string;
@@ -22,29 +33,47 @@ interface RunCall {
   sequence: number;
   started: number;
   finished: number;
+  status?: 'pending' | 'completed' | 'error';
+  sessionId?: string;
+  context?: { page: string; userAgent: string; build: string };
   method: string;
   input: unknown[];
-  solverInput?: ReviewSolverInputs['solver1'] | { opening: PlayerView; current: PlayerView };
-  solverInputMode?: 'full-history-replay' | 'public-view';
+  solverInput?: ReviewSolverInputs['solver1'] | ReviewSolverInputs['solver4'];
+  solverInputMode?: 'full-history-replay';
   inputError?: string;
   inputMatchesOutput?: boolean;
   output?: unknown;
   error?: string;
   engine?: ReviewEngineTrace;
+  solverInputs?: ReviewSolverInputs;
+  solverResults?: Record<number, SolverResults>;
+  ui?: Record<string, unknown>;
 }
 type Transport = {
-  publicOpening(id:string):Promise<import('../../../packages/contracts/src/game').PlayerView>;
-  view(id:string,seat:'p0'):Promise<import('../../../packages/contracts/src/game').PlayerView>;
   engineTrace(id: string): Promise<ReviewEngineTrace>;
   solverInputs(id: string): Promise<ReviewSolverInputs>;
 };
 let database: Promise<IDBDatabase> | undefined;
 let sequence = 0;
 let tail = Promise.resolve();
+const sessionId = crypto.randomUUID();
+const context = {
+  page: location.href,
+  userAgent: navigator.userAgent,
+  build: import.meta.env.VITE_REVIEW_BUILD ?? 'development',
+};
+export interface SaveStatus {
+  saving: boolean;
+  savedAt: number;
+  error: string;
+  captureError: string;
+}
+let saveStatus: SaveStatus = { saving: false, savedAt: 0, error: '', captureError: '' };
+export const getSaveStatus = () => saveStatus;
 const entries = new Map<string, Entry>();
 const dirty = new Set<string>();
 const pending = new Map<string, RunCall>();
-const signatures = new Map<string, string>();
+const sessionCalls = new Map<string, RunCall[]>();
 function serial<T>(work: () => Promise<T>): Promise<T> {
   const next = tail.then(work);
   tail = next.then(
@@ -55,6 +84,7 @@ function serial<T>(work: () => Promise<T>): Promise<T> {
 }
 function open() {
   return (database ??= new Promise<IDBDatabase>((resolve, reject) => {
+    let blocked = false;
     const request = indexedDB.open('tragedy-review-log', 2);
     request.onupgradeneeded = () => {
       const db = request.result;
@@ -64,6 +94,10 @@ function open() {
         db.createObjectStore('calls', { keyPath: 'id' }).createIndex('gameId', 'gameId');
     };
     request.onsuccess = () => {
+      if (blocked) {
+        request.result.close();
+        return;
+      }
       request.result.onversionchange = () => {
         request.result.close();
         database = undefined;
@@ -75,9 +109,13 @@ function open() {
       reject(request.error);
     };
     request.onblocked = () => {
+      blocked = true;
       database = undefined;
       reject(Error('请关闭旧版测试页后重试保存。'));
     };
+  }).catch((error) => {
+    database = undefined;
+    throw error;
   }));
 }
 function read<T>(request: IDBRequest<T>): Promise<T> {
@@ -97,8 +135,13 @@ async function entryFor(id: string) {
   return entry;
 }
 function updateEntry(entry: Entry, call: RunCall) {
+  if (call.ui) entry.ui = call.ui;
+  if (call.solverInputs) entry.solverInputs = call.solverInputs;
+  if (call.solverResults) entry.solverResults = call.solverResults;
   entry.started = Math.min(entry.started ?? call.started, call.started);
-  entry.updated = Math.max(entry.updated, call.finished);
+  entry.updated = Math.max(entry.updated, call.finished || call.started);
+  if (call.method.startsWith('ui:'))
+    entry.ui = { ...entry.ui, [call.method.slice(3)]: call.input[0] };
   if (call.engine) {
     entry.engine = call.engine;
     if (entry.checkpoints.at(-1)?.command !== call.engine.choices.length)
@@ -139,106 +182,128 @@ async function flush() {
   });
   dirty.clear();
   pending.clear();
+  notify({ saving: false, savedAt: Date.now(), error: '' });
 }
-function notify(error = '') {
-  window.dispatchEvent(new CustomEvent('tragedy-run-log', { detail: error }));
+function notify(update: Partial<SaveStatus>) {
+  saveStatus = { ...saveStatus, ...update };
+  window.dispatchEvent(new CustomEvent('tragedy-run-log', { detail: saveStatus }));
 }
+function failedSave(error: unknown) {
+  notify({ saving: false, error: '运行记录保存失败：' + String(error) });
+}
+export async function retrySave() {
+  try {
+    await serial(flush);
+  } catch (error) {
+    failedSave(error);
+  }
+}
+// One automatic write per explicit engine operation. Polls and UI inspection
+// only update memory; a later operation or explicit export can capture them.
 async function record(call: RunCall) {
-  // Preserve every command and failure. Identical solver polling replies add no new evidence.
-  const poll = call.method === 'knowledge';
-  const key = call.gameId + '/' + call.method;
-  const signature = poll ? JSON.stringify([call.solverInput, call.output, call.error]) : '';
-  await serial(async () => {
-    if (poll && !call.error && signatures.get(key) === signature) {
+  const snapshot = structuredClone(call);
+  const calls = sessionCalls.get(call.gameId) ?? [];
+  calls.push(snapshot);
+  sessionCalls.set(call.gameId, calls);
+  const entry: Entry = { id: call.gameId, updated: 0, checkpoints: [], calculations: [], passes: {} };
+  for (const item of calls) updateEntry(entry, item);
+  // File persistence is independent of the browser backup. A quota failure in
+  // IndexedDB must not prevent the requested JSON from being written.
+  await saveRunJson({ version: 4, ...entry, calls });
+  notify({ saving: true });
+  try {
+    await serial(async () => {
+      pending.set(call.id, snapshot);
       await flush();
-      return;
-    }
-    pending.set(call.id, call);
-    await flush();
-    if (poll && !call.error) signatures.set(key, signature);
-  });
+    });
+  } catch (error) {
+    failedSave(error);
+  }
 }
-/** Record the public transport boundary, including full solver replay inputs and rejected requests. */
+export function saveUiEvent(gameId: string, kind: string, value: unknown) {
+  if (gameId) uiState.set(gameId, { ...uiState.get(gameId), [kind]: structuredClone(value) });
+}
+function rememberResult(gameId: string, method: string, output: unknown) {
+  if (!output || typeof output !== 'object' || !('revision' in output)) return;
+  const revision = Number(output.revision);
+  const history = solverResults.get(gameId) ?? {};
+  const current = history[revision] ?? {};
+  if (method === 'solver4') {
+    const { relation: _internal, ...summary } = output as Solver4ReviewView;
+    current.solver4 = structuredClone(summary);
+  } else if (method === 'knowledge' || method === 'verifyKnowledge') {
+    current.solver1 = structuredClone(output as KnowledgeView);
+  } else return;
+  history[revision] = current;
+  solverResults.set(gameId, history);
+}
 export function withRunLog<T extends Transport>(transport: T): T {
+  let transportTail = Promise.resolve();
   return new Proxy(transport, {
     get(target, property, receiver) {
       const method = Reflect.get(target, property, receiver);
       if (typeof method !== 'function' || typeof property !== 'string') return method;
-      return async (...args: unknown[]) => {
-        const call: RunCall = {
-          id: crypto.randomUUID(),
-          gameId: String(args[0] ?? ''),
-          sequence: ++sequence,
-          started: Date.now(),
-          finished: 0,
-          method: property,
-          input: structuredClone(args),
-        };
-        if (property === 'create') call.gameId = 'attempt-' + call.id;
-        if (['knowledge', 'verifyKnowledge'].includes(property)) {
-          try {
-            const inputs = await target.solverInputs(call.gameId);
-            call.solverInput = {
-              ...inputs.solver1,
-              verifyAll: property === 'verifyKnowledge',
-            };
-            call.solverInputMode = 'full-history-replay';
-          } catch (error) {
-            call.inputError = String(error);
+      return (...args: unknown[]) => {
+        const operation = transportTail.then(async () => {
+          const advancing = ['create', 'submit', 'fixture'].includes(property);
+          if (!advancing) {
+            const output = await Reflect.apply(method, target, args);
+            rememberResult(String(args[0]), property, output);
+            return output;
           }
-        }
-        if(property==='solution3') {
+          const call: RunCall = {
+            id: crypto.randomUUID(),
+            gameId: String(args[0] ?? ''),
+            sequence: ++sequence,
+            started: Date.now(),
+            finished: 0,
+            sessionId,
+            context,
+            method: property,
+            input: structuredClone(args),
+          };
+          if (property === 'create') call.gameId = 'attempt-' + call.id;
+          let output: unknown, failure: unknown;
+          let rejected = false;
           try {
-            const [opening,current]=await Promise.all([target.publicOpening(call.gameId),target.view(call.gameId,'p0')]);
-            call.solverInput={opening,current};
-            call.solverInputMode='public-view';
-          } catch(error){call.inputError=String(error);}
-        }
-        let output: unknown;
-        let failure: unknown;
-        try {
-          output = await Reflect.apply(method, target, args);
-          call.output = structuredClone(output);
-          if (property === 'create') call.gameId = (output as { id: string }).id;
-        } catch (error) {
-          failure = error;
-          call.error = String(error);
-        }
-        if (
-          ['create', 'submit', 'fixture'].includes(property) &&
-          !call.gameId.startsWith('attempt-')
-        ) {
-          try {
-            call.engine = await target.engineTrace(call.gameId);
+            output = await Reflect.apply(method, target, args);
+            call.output = structuredClone(output);
+            if (property === 'create') call.gameId = (output as { id: string }).id;
           } catch (error) {
-            call.inputError = String(error);
+            rejected = true;
+            failure = error;
+            call.error = String(error);
           }
-        }
-        if (call.solverInput && output && typeof output === 'object' && 'revision' in output) {
-          const revision =
-            'current' in call.solverInput
-              ? call.solverInput.current.revision
-              : call.solverInput.revision;
-          call.inputMatchesOutput = revision === output.revision;
-        }
-        if(property==='solution3' && call.solverInput && 'current' in call.solverInput && output && typeof output==='object' && 'through' in output)
-          call.inputMatchesOutput=output.through===args[1] && Number(args[1])<=call.solverInput.current.observations.length;
-        call.finished = Date.now();
-        try {
+          if (!call.gameId.startsWith('attempt-')) {
+            try {
+              call.engine = await target.engineTrace(call.gameId);
+              call.solverInputs = await target.solverInputs(call.gameId);
+            } catch (error) {
+              call.inputError = String(error);
+            }
+          }
+          call.solverResults = getReviewSolverResults(call.gameId);
+          call.ui = structuredClone(uiState.get(call.gameId));
+          call.finished = Date.now();
+          call.status = rejected ? 'error' : 'completed';
           await record(call);
-          notify(call.inputError ? '运行记录输入采集失败：' + call.inputError : '');
-        } catch (error) {
-          notify('运行记录保存失败：' + String(error));
-        }
-        if (failure) throw failure;
-        return output;
+          notify({
+            captureError: call.inputError ? '运行记录输入采集失败：' + call.inputError : '',
+          });
+          if (rejected) throw failure;
+          return output;
+        });
+        transportTail = operation.then(
+          () => {},
+          () => {},
+        );
+        return operation;
       };
     },
   });
 }
 export async function listLogs() {
   return serial(async () => {
-    await flush();
     const db = await open();
     const saved = await read<Entry[]>(db.transaction('games').objectStore('games').getAll());
     return saved
@@ -267,7 +332,13 @@ export async function exportLog(id?: string) {
       db.transaction('calls').objectStore('calls').index('gameId').getAll(entry.id),
     );
     calls.sort((a, b) => a.started - b.started || a.sequence - b.sequence);
-    return { version: 2, ...entry, calls };
+    return {
+      version: 4,
+      ...entry,
+      ui: uiState.get(entry.id) ?? entry.ui,
+      solverResults: solverResults.get(entry.id) ?? entry.solverResults,
+      calls,
+    };
   });
   const url = URL.createObjectURL(
     new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }),

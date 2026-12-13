@@ -65,7 +65,6 @@ Thumbs.db
 *$py.class
 
 # Local campaign databases, per-run evidence and browser test output
-/test-results-solver3/
 /products/engine/random-cross/
 /products/engine/solver1-oracle-*/**
 !/products/engine/solver1-oracle-*/report.html

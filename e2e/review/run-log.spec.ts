@@ -1,113 +1,177 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
-async function downloadRun(page: import('@playwright/test').Page, button: string) {
+async function downloadRun(page: Page, button: string) {
   const pending = page.waitForEvent('download');
   await page.getByRole('button', { name: button, exact: true }).click();
-  const download = await pending;
-  return JSON.parse(await readFile((await download.path())!, 'utf8'));
+  return JSON.parse(await readFile((await (await pending).path())!, 'utf8'));
 }
-
-async function start(page: import('@playwright/test').Page) {
+async function start(page: Page) {
   await page.getByRole('button', { name: '新建 FS 测试对局' }).click();
   await page.getByRole('button', { name: '开始游戏', exact: true }).click();
   await page.getByRole('button', { name: '继续', exact: true }).click();
-  await expect(page.getByRole('region', { name: '解空间3', exact: true }).getByRole('table')).toHaveCount(4);
-  await expect(page.getByRole('region', { name: '解空间', exact: true }).getByRole('table')).toHaveCount(3);
+  await expect(page.getByRole('region', { name: '求解器4解空间', exact: true })).toContainText('等待行动牌统一翻开');
 }
-
-test('each run retains engine and both solver inputs and outputs after reload', async ({ page }) => {
+async function storedCalls(page: Page) {
+  return page.evaluate(
+    () =>
+      new Promise<any[]>((resolve, reject) => {
+        const request = indexedDB.open('tragedy-review-log');
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+          const db = request.result,
+            query = db.transaction('calls').objectStore('calls').getAll();
+          query.onsuccess = () => {
+            db.close();
+            resolve(query.result);
+          };
+          query.onerror = () => {
+            db.close();
+            reject(query.error);
+          };
+        };
+      }),
+  );
+}
+test('one saved call per engine operation; idle polling and inspection never write', async ({
+  page,
+}) => {
   await page.goto(process.env.REVIEW_FILE_UI ?? '/');
   await start(page);
+  const calls = await storedCalls(page);
+  expect(calls).toHaveLength(3);
+  expect(calls.map((c) => c.method).sort()).toEqual(['create', 'submit', 'submit']);
+  await page.evaluate(() => {
+    (window as any).logWrites = 0;
+    const original = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (...args) {
+      (window as any).logWrites++;
+      return original.apply(this, args);
+    };
+  });
+  await page.getByLabel('审阅笔记').fill('死亡后关键人物应确定');
+  await page.getByRole('button', { name: '上一步', exact: true }).click();
+  await page.getByRole('button', { name: '返回当前', exact: true }).click();
+  await page.waitForTimeout(2200); // Span several UI polling cycles; absence of writes is the assertion.
+  expect(await storedCalls(page)).toEqual(calls);
+  expect(await page.evaluate(() => (window as any).logWrites)).toBe(0);
+  const actions = page.getByRole('region', { name: '对局操作', exact: true });
+  await actions.getByRole('button', { name: '切换到剧作家操作', exact: true }).click();
+  await actions.getByRole('button', { name: '提交剧作家行动牌', exact: true }).click();
+  expect(await storedCalls(page)).toHaveLength(4);
+  expect(await page.evaluate(() => (window as any).logWrites)).toBe(2); // one games row and one calls row in one transaction
   await page.reload();
-  const first = await downloadRun(page, '导出最近诊断（含剧透）');
-  expect(first.version).toBe(2);
-  expect(first.engine.choices.map((c: any) => c.choice.kind)).toEqual(['start', 'continue']);
-  expect(first.calls.find((c: any) => c.method === 'create').engine.setup).toEqual(first.engine.setup);
-  const command = first.calls.find((c: any) => c.method === 'submit' && c.input[2].choice.kind === 'start');
-  expect(command.input[1]).toBe('p0');
-  expect(command.output.phase).toBe('discussion');
-  expect(command.engine.choices).toHaveLength(1);
-  for (const method of ['knowledge', 'solution3']) {
-    const call = first.calls.filter((c: any) => c.method === method && c.output?.status !== 'waiting').at(-1);
-    expect(call.solverInput.opening).toBeDefined();
-    expect(call.solverInput.opening.secret).toBeUndefined();
-    expect(call.inputMatchesOutput).toBe(true);
-
-    if (method === 'knowledge') {
-      expect(call.solverInputMode).toBe('full-history-replay');
-      expect(call.solverInput.history.length).toBe(call.output.evidenceThrough);
-    } else {
-      expect(call.solverInputMode).toBe('public-view');
-      expect(call.solverInput.current.secret).toBeUndefined();
-      expect(call.output.rows.length).toBeGreaterThan(0);
-      expect(call.output.work.configurations).toBe(0);
-    }
+  const saved = await downloadRun(page, '导出最近诊断（含剧透）');
+  expect(saved.version).toBe(4);
+  expect(saved.ui.review.notes).toContain('关键人物');
+  expect(saved.engine.choices).toHaveLength(3);
+  for (const call of saved.calls) {
+    expect(call.status).toBe('completed');
+    expect(call.solverInputs.solver4.current.observations).toEqual(call.engine.observations);
+    expect(call.solverInputs.solver4.current.revision).toBe(call.solverInputs.solver1.revision);
+    expect(call.solverInputs.solver4.current.secret).toBeUndefined();
   }
-  await start(page);
-  await page.reload();
-  const second = await downloadRun(page, '导出最近诊断（含剧透）');
-  expect(second.id).not.toBe(first.id);
-  await page.getByText('本地运行记录（含剧透）', { exact: true }).click();
-  await expect(page.getByRole('combobox', { name: '已保存的运行' }).locator('option')).toHaveCount(2);
-  await page.getByRole('combobox', { name: '已保存的运行' }).selectOption(first.id);
-  const old = await downloadRun(page, '导出所选运行记录');
-  expect(old.id).toBe(first.id);
-  expect(old.calls).toEqual(first.calls);
 });
-
-test('failed creation is saved as a separate failed run', async ({ page }) => {
+test('ordinary review export includes the current public solver results and notes without a polling save', async ({
+  page,
+}) => {
   await page.goto(process.env.REVIEW_FILE_UI ?? '/');
-  await page.getByText('导入测试剧本', { exact: true }).click();
-  await page.getByRole('textbox', { name: '剧本 JSON' }).fill(JSON.stringify({ module: 'invalid' }));
-  await page.getByRole('button', { name: '校验并开局' }).click();
-  await expect(page.getByRole('status').first()).not.toHaveText('正在更新盘面…');
-  await expect(page.getByRole('status').first()).not.toHaveText('');
-  await page.reload();
-  const log = await downloadRun(page, '导出最近诊断（含剧透）');
-  expect(log.calls).toHaveLength(1);
-  expect(log.calls[0].method).toBe('create');
-  expect(log.calls[0].input[0].module).toBe('invalid');
-  expect(log.calls[0].error).toBeTruthy();
+  await start(page);
+  await page.getByLabel('审阅笔记').fill('检查求解器输出');
+  const data = await downloadRun(page, '导出审阅记录');
+  expect(data.notes).toContain('求解器输出');
+  expect(
+    Object.values(data.solverResults).some(
+      (v: any) => v.solver4?.status === 'awaiting-reveal',
+    ),
+  ).toBe(true);
+  expect(JSON.stringify(data)).not.toContain('"secret"');
+  expect(await storedCalls(page)).toHaveLength(3);
 });
-
-test('storage failure is visible and pending records recover on the next write', async ({ page }) => {
+test('failed storage has no timed retry; the next engine operation recovers once', async ({
+  page,
+}) => {
   await page.goto(process.env.REVIEW_FILE_UI ?? '/');
   await page.evaluate(() => {
     const original = IDBObjectStore.prototype.put;
     (window as any).failRunStorage = true;
-    IDBObjectStore.prototype.put = function (...args: Parameters<IDBObjectStore['put']>) {
-      if ((window as any).failRunStorage) throw new DOMException('test quota failure', 'QuotaExceededError');
+    IDBObjectStore.prototype.put = function (...args) {
+      if ((window as any).failRunStorage)
+        throw new DOMException('test quota failure', 'QuotaExceededError');
       return original.apply(this, args);
     };
   });
   await page.getByRole('button', { name: '新建 FS 测试对局' }).click();
-  await expect(page.getByRole('status').first()).toContainText('运行记录保存失败');
-  await page.evaluate(() => { (window as any).failRunStorage = false; });
+  await expect(page.getByRole('status', { name: '浏览器备份' })).toContainText('浏览器备份失败');
+  await page.evaluate(() => {
+    (window as any).failRunStorage = false;
+  });
+  await page.waitForTimeout(2000);
+  expect(await storedCalls(page)).toHaveLength(0);
   await page.getByRole('button', { name: '开始游戏', exact: true }).click();
+  await expect(page.getByRole('status', { name: '浏览器备份' })).toContainText('浏览器备份已保存');
+  expect(await storedCalls(page)).toHaveLength(2);
+});
+test('failed creation is saved once and survives reload', async ({ page }) => {
+  await page.goto(process.env.REVIEW_FILE_UI ?? '/');
+  await page.getByText('导入测试剧本', { exact: true }).click();
+  await page
+    .getByRole('textbox', { name: '剧本 JSON' })
+    .fill(JSON.stringify({ module: 'invalid' }));
+  await page.getByRole('button', { name: '校验并开局' }).click();
+  await expect(page.getByRole('status', { name: '浏览器备份' })).toContainText('浏览器备份已保存');
+  expect(await storedCalls(page)).toHaveLength(1);
   await page.reload();
   const log = await downloadRun(page, '导出最近诊断（含剧透）');
-  expect(log.calls.filter((c: any) => c.method === 'create')).toHaveLength(1);
-  expect(log.calls.filter((c: any) => c.method === 'submit')).toHaveLength(1);
-  expect(log.engine.choices).toHaveLength(1);
+  expect(log.calls).toHaveLength(1);
+  expect(log.calls[0]).toMatchObject({ method: 'create', status: 'error' });
 });
-
-test('version one local records remain exportable after database upgrade', async ({ page }) => {
+test('multiple sessions remain separately exportable', async ({ page }) => {
   await page.goto(process.env.REVIEW_FILE_UI ?? '/');
-  await page.evaluate(() => new Promise<void>((resolve, reject) => {
-    const request = indexedDB.open('tragedy-review-log', 1);
-    request.onupgradeneeded = () => request.result.createObjectStore('games', { keyPath: 'id' }).createIndex('updated', 'updated');
-    request.onerror = () => reject(request.error);
-    request.onsuccess = () => {
-      const db = request.result;
-      const tx = db.transaction('games', 'readwrite');
-      tx.objectStore('games').put({ id: 'legacy-run', updated: 1, engine: { setup: { module: 'FS' } },
-        checkpoints: [], calculations: [], passes: { 1: { status: 'exact' } } });
-      tx.oncomplete = () => { db.close(); resolve(); };
-    };
-  }));
-  const log = await downloadRun(page, '导出最近诊断（含剧透）');
-  expect(log.id).toBe('legacy-run');
-  expect(log.passes['1'].status).toBe('exact');
-  expect(log.calls).toEqual([]);
+  await start(page);
+  const firstId = (await storedCalls(page))[0].gameId;
+  await start(page);
+  await page.reload();
+  const latest = await downloadRun(page, '导出最近诊断（含剧透）');
+  expect(latest.id).not.toBe(firstId);
+  expect(latest.calls).toHaveLength(3);
+  await page.getByText('本地运行记录（含剧透）', { exact: true }).click();
+  await page.getByRole('combobox', { name: '已保存的运行' }).selectOption(firstId);
+  const old = await downloadRun(page, '导出所选运行记录');
+  expect(old.id).toBe(firstId);
+  expect(old.calls).toHaveLength(3);
+});
+test('version one records remain exportable after database upgrade', async ({ page }) => {
+  await page.goto(process.env.REVIEW_FILE_UI ?? '/');
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const request = indexedDB.open('tragedy-review-log', 1);
+        request.onupgradeneeded = () =>
+          request.result
+            .createObjectStore('games', { keyPath: 'id' })
+            .createIndex('updated', 'updated');
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+          const db = request.result,
+            tx = db.transaction('games', 'readwrite');
+          tx.objectStore('games').put({
+            id: 'legacy-run',
+            updated: 1,
+            engine: { setup: { module: 'FS' } },
+            checkpoints: [],
+            calculations: [],
+            passes: { 1: { status: 'exact' } },
+          });
+          tx.oncomplete = () => {
+            db.close();
+            resolve();
+          };
+        };
+      }),
+  );
+  const data = await downloadRun(page, '导出最近诊断（含剧透）');
+  expect(data.id).toBe('legacy-run');
+  expect(data.passes['1'].status).toBe('exact');
+  expect(data.calls).toEqual([]);
 });

@@ -1,4 +1,3 @@
-import {solution3} from '../../../server/src/solution3';
 import { awaitingFirstPlacement } from '../../../../packages/contracts/src/game';
 import {
   openGame,
@@ -73,8 +72,6 @@ function dispatch(call: Call) {
   const { game } = active;
   const port = (seat: Actor) => (seat === 'mastermind' ? game.mastermind : game.protagonists[seat]);
   switch (call.method) {
-    case 'solution3':return solution3(game,call.args[1],call.args[2]);
-    case 'publicOpening': return game.host.publicOpening();
     case 'solverInputs':
       return solverInputs(game);
     case 'engineTrace':
@@ -87,7 +84,7 @@ function dispatch(call: Call) {
       return fixtureStep(game, call.args[1], call.args[2]);
     case 'submit': {
       const result = port(call.args[1]).submit(call.args[2]);
-      if (result.status === 'rejected') throw new Error('操作未提交：' + result.reason);
+      if (result.status === 'rejected') throw new Error(result.reason === 'ability-already-used' ? '该能力本轮已经使用过了。' : '操作未提交：' + result.reason);
       return call.args[1] === 'mastermind' ? inspectMastermind(game) : result.view;
     }
     case 'knowledge':

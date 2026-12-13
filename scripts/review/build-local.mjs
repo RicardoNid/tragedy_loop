@@ -2,6 +2,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { reviewBuildId } from './build-id.mjs';
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const require = createRequire(new URL('../../apps/web/package.json', import.meta.url));
 const { build } = await import(pathToFileURL(require.resolve('vite')).href);
@@ -16,7 +17,8 @@ export async function buildLocal() {
     },
     worker: { format: 'iife' },
     root: join(root, 'apps/web'),
-    define: { 'process.env.NODE_ENV': JSON.stringify('production') },
+    define: { 'process.env.NODE_ENV': JSON.stringify('production'),
+      'import.meta.env.VITE_REVIEW_BUILD': JSON.stringify(reviewBuildId()) },
     build: {
       write: false,
       minify: true,

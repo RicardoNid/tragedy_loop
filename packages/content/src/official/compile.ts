@@ -1,10 +1,9 @@
-import { setupSemantics, identityConstruction, ordinaryIncidentIdentities, crowdIncidentSemantics } from './creation-semantics.js';
+import { setupSemantics, identityConstruction, characterConstruction, ordinaryIncidentIdentities, crowdIncidentSemantics } from './creation-semantics.js';
 import { lifecycle } from '../../../engine/src/runtime/shared-lifecycle.js';
 import { createHash } from 'node:crypto';
 import {
   characterTraits,
   identityTraits,
-  incidentTraits,
   moduleAbilities,
 } from './interaction-rules.js';
 import catalog from './source-catalog.json' with { type: 'json' };
@@ -67,6 +66,7 @@ export function compileOfficial(module: Module, anniversary = false): RulePack {
       const programs = characterTraits[e.name]?.abilities ?? characterPrograms(e.name);
       pack.characters[e.name] = {
         ...characterTraits[e.name],
+        ...characterConstruction[e.name],
         name: e.name,
         source: e.source,
         initial: decodeAreas(String(f['初始区域'] ?? '')),
@@ -108,7 +108,8 @@ export function compileOfficial(module: Module, anniversary = false): RulePack {
     }
     if (e.kind === 'rules') {
       const programs = plotPrograms(e.name);
-      const rawCounts = (f.identityCounts as Record<string, string>) ?? {};
+      const rawCounts = (f.identityCounts as Record<string, string>) ??
+        (f.identityConfigurationText === '传谣人1' ? { 传谣人: '①' } : {});
       const front = Object.keys(rawCounts).find((n) => rawCounts[n] === '表');
       const reverse = Object.keys(rawCounts).find((n) => rawCounts[n] === '里');
       pack.plots[e.name] = {
@@ -128,7 +129,6 @@ export function compileOfficial(module: Module, anniversary = false): RulePack {
     if (e.kind === 'incidents') {
       const program = incidentProgram(e.name);
       pack.incidents[e.name] = {
-        ...incidentTraits[e.name],
         name: e.name,
         source: e.source,
         steps: program ?? [],

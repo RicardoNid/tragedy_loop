@@ -27,6 +27,14 @@ export function initialPlacementView(state: EngineState): PlayerView {
 
 function projectView(state: EngineState, observer: Observer, hidePieces: boolean): PlayerView | MastermindView {
   const mastermind = observer === 'mastermind';
+  if (!mastermind && state.announcementHold) {
+    const hold = state.announcementHold;
+    state = { ...state, ...hold.snapshot, observations: {
+      ...state.observations,
+      public: state.observations.public.slice(0, hold.publicLength),
+      protagonists: state.observations.protagonists.slice(0, hold.protagonistLength),
+    } };
+  }
   const beforeArrival = state.phase === 'briefing' && !mastermind;
   const history = state.observations[mastermind ? 'mastermind' : 'protagonists'];
   const ownChoices = state.choices.filter(
@@ -178,7 +186,8 @@ export function createSession(pack: RulePack, setup: GameSetup, budget = 10000) 
         },
         budget,
       );
-      if (result.status === 'rejected') return { status: 'rejected', reason: 'invalid-command' };
+      if (result.status === 'rejected')
+        return { status: 'rejected', reason: result.reason === 'ability-already-used' ? result.reason : 'invalid-command' };
       state = result.state;
       if (command.choice.kind === 'start') opening = initialPlacementView(state);
       receipts.set(receiptKey, { payload, actor });

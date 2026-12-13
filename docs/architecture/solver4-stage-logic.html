@@ -1,0 +1,1068 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>求解器 4 · 影响解空间的阶段与实现逻辑</title>
+<style>
+:root{--bg:#f6f6f0;--paper:#fffefa;--ink:#193631;--muted:#506863;--line:#d3ded5;--accent:#00644e;--lite:#e0f0e7;--tan:#f8eedc;--copper:#844e19;--serif:"Source Han Serif SC","Noto Serif SC","Songti SC","SimSun",serif}
+*{box-sizing:border-box}html{scroll-padding-top:88px}
+body{margin:0;background:var(--bg);font:14px/1.62 "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;color:var(--ink)}
+main,header,footer,.strip{width:min(1460px,94%);margin:auto}
+header{padding:25px 0 18px;display:flex;gap:18px;align-items:center;justify-content:space-between}
+h1,h2,p{margin:0}h1{font:700 clamp(24px,2.55vw,36px)/1.3 var(--serif);letter-spacing:.035em}h2{font:700 22px/1.5 var(--serif)}p{color:var(--muted)}.kicker{font-size:12px;letter-spacing:.13em;color:var(--accent);font-weight:700;margin-bottom:6px}
+header p{margin-top:8px}.actions,nav,.strip,.filters,.sub,footer,.titleline{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.actions{justify-content:flex-end}button,input{font:inherit;color:inherit}button{cursor:pointer}button.btn,input{border:1px solid #bfcec5;border-radius:6px;background:var(--paper);padding:7px 13px;font-size:13px}button.btn:hover{background:var(--lite)}button.primary{color:white;background:var(--accent);border-color:var(--accent)}button.primary:hover{background:#074f42}button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #b07822;outline-offset:2px}
+.shelf{position:sticky;top:0;z-index:5;border-block:1px solid var(--line);background:#fffefa}
+.strip{justify-content:space-between;min-height:55px}nav{align-self:stretch;gap:20px}nav button{border:0;background:transparent;font-weight:650;color:var(--muted);border-bottom:3px solid transparent;padding:10px 3px 7px;align-self:stretch}nav button[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+input{width:245px;background:#f8faf7}.titleline{justify-content:space-between;gap:10px;margin:22px auto 12px}.count{font-size:13px;color:var(--muted)}.key{background:var(--lite);color:var(--accent);padding:2px 8px;border-radius:4px;font-size:12px}
+.note{background:#eaf2ec;color:#244f44;border-left:3px solid var(--accent);padding:11px 16px;font-size:14px;margin:16px 0}.warning{color:#704215;border-color:#b37b2d;background:var(--tan)}
+.box{border-radius:8px;border:1px solid var(--line);overflow:hidden;background:var(--paper);margin:0 0 20px}
+table{border-collapse:collapse;width:100%;table-layout:fixed;text-align:left}td,th{padding:12px 15px;vertical-align:top;overflow-wrap:anywhere}
+th{background:#164b41;color:white;font-size:13px;letter-spacing:.04em;font-weight:600}td{border-top:1px solid var(--line)}td+td{border-left:1px solid #e5ebe5}tr:first-child>td{border-top:none}
+tr.phase{cursor:pointer}tr.phase:nth-child(even){background:#fbfcf8}tr.phase:hover,tr.phase.open{background:#eaf4ed}
+.trigger{display:flex;gap:8px;padding:0;border:none;background:none;font-weight:700;text-align:left;font-size:15px;line-height:1.5;color:var(--accent);width:100%}
+.num{font:600 13px/1.7 Consolas,monospace;color:#537870}.toggle{font:600 17px/1.25 system-ui;margin-left:auto}
+.mini{font-size:12px;color:var(--muted);display:block;margin-top:5px}.via{color:#244d43;font-weight:500}
+.phase .mini{padding-left:23px}.out{color:var(--muted)}.rule{font-size:12px;color:var(--copper);background:#f8eedc;padding:1px 5px;border-radius:4px;display:inline-block;max-width:100%;overflow-wrap:anywhere;white-space:normal;letter-spacing:.02em}
+.detail>td{padding:14px;background:#edf2ec;border-top:1px solid #b5cabe}.sub{justify-content:space-between;margin:0 0 9px;font-size:13px}.code{font:12px/1.5 Consolas,monospace;color:var(--muted)}
+.child{background:var(--paper);font-size:13.5px}.child th{background:#d9e7df;color:#22493f;font-size:12px}.child th,.child td{padding:10px 12px}
+.gentable td:first-child,.child td:first-child{font-weight:650;color:var(--accent)}.gentable td:nth-child(2){font-weight:600}.gentable tr:nth-child(even){background:#fafbf6}
+footer{font-size:12px;border-top:1px solid var(--line);padding:16px 0 28px;margin-top:24px;color:var(--muted);justify-content:space-between}.links{display:flex;gap:8px 20px;flex-wrap:wrap;padding:14px 18px}a{color:var(--accent);text-underline-offset:3px}.explain{margin:6px 0 14px}.hidden,[hidden]{display:none!important}
+@media(max-width:960px){.strip{padding-bottom:7px;gap:6px}header{align-items:flex-start;flex-direction:column;gap:10px}.shelf{position:static}nav{gap:12px}td,th{padding:10px}body{font-size:13px}.trigger{font-size:14px}.actions{justify-content:flex-start}}
+@media(max-width:760px){main,header,footer,.strip{width:92%}.filters,input{width:100%}.filters{display:grid;grid-template-columns:1fr auto}nav{gap:6px;width:100%;justify-content:space-between}nav button{font-size:13px}.note{font-size:13px}table,tbody,tr,td{display:block;width:100%}thead,colgroup{display:none}.phase,.gentable tr,.child tr{border-top:1px solid var(--line);padding:8px 10px}.child tr{padding:7px}.phase td,.gentable td,.child td{border:none;padding:3px 2px}.phase td:not(:first-child),.gentable td,.child td{display:grid;grid-template-columns:6.3em minmax(0,1fr);gap:5px}.phase td:not(:first-child):before,.gentable td:before,.child td:before{content:attr(data-label);color:var(--muted);font-weight:500;font-size:12px}.trigger{font-size:16px}.detail>td{padding:8px}.phase .mini{margin-bottom:4px}.rule{justify-self:start}.titleline{margin:16px 0 10px}h2{font-size:20px}}
+@page{size:A4 landscape;margin:12mm}
+@media print{body{background:#fff;font-size:9pt;color:#000}header,main,footer{width:100%}header{padding:0 0 8px}.shelf,.actions,.toggle,.no-print,footer{display:none!important}table{display:table}thead{display:table-header-group}tbody{display:table-row-group}tr{display:table-row;break-inside:avoid}td,th,.child td,.child th{display:table-cell!important;font-size:9pt;padding:6px;color:#000;background:white!important;border:1px solid #999}.box{overflow:visible;border:0}h2,.titleline,.sub{break-after:avoid}.titleline{margin:12px 0 6px}.note{padding:6px 9px;margin:8px 0}h1{font-size:20pt}h2{font-size:14pt}.print-new{break-before:page}td:before{display:none}.trigger{font-size:10pt}.mini{font-size:8pt}.phase .mini{padding:0}}
+.tour{max-width:1140px;margin:24px auto;line-height:1.75}
+.tour .case{display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:start}
+.tour .case h2{font-size:25px;line-height:1.4;letter-spacing:.01em}
+.tour .case p{margin-top:10px;color:var(--ink)}
+.tour .exampleBox{background:var(--paper);border-radius:10px;border:1px solid var(--line);padding:18px 22px}
+.tour h3,.tour h4{margin:0;line-height:1.52}
+.tour .switches{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:12px 0}
+.tour .switches button{padding:8px 6px;line-height:1.5}
+.tour .switches button[aria-pressed=true]{color:#fff;background:var(--accent);border-color:var(--accent)}
+.tour .result{display:flex;gap:12px;align-items:center;margin-top:13px}
+.result strong{font:700 28px/1.3 var(--serif);color:var(--accent);white-space:nowrap}
+.result strong.none{color:#973e23}
+.tour .pairlist{display:flex;gap:8px;margin-top:12px}
+.tour .pairlist>div{flex:1;text-align:center;padding:7px 2px;background:var(--lite);border-radius:5px;color:var(--accent)}
+.tour .pairlist>div.no{background:#eeefeb;color:#606a64}
+.pairlist small{display:block;font-size:12px}.tour .exampleBox p{font-size:13px;color:var(--muted)}
+.tour .track{display:grid;grid-template-columns:200px minmax(0,1fr);gap:24px;margin:22px 0}
+.track .side{position:sticky;top:86px;align-self:start;display:grid;gap:8px;padding:6px 0}
+.side button{border:0;background:none;text-align:left;font-size:13px;padding:6px 0;color:var(--muted)}
+.side button:hover{color:var(--accent);text-decoration:underline}
+.side button b{display:block;color:var(--accent);font:600 12px/1.6 Consolas,monospace}
+.tour .chapter{margin:0 0 20px;border:1px solid var(--line);border-radius:9px;background:var(--paper);overflow:hidden;scroll-margin-top:10px}
+.tour .chapter h3{background:#164b41;color:white;font-weight:600;padding:10px 20px;font-size:16px}
+.tour .unit{display:flex;gap:16px;padding:18px 22px;border-top:1px solid var(--line);break-inside:avoid}
+.tour .unit h4{font-size:17px}.unit>span{font:600 17px/1.6 Consolas,monospace;color:var(--accent)}
+.unit p{font-size:15px;color:var(--ink);margin-top:5px}.unit p.example{padding:9px 13px;border-left:3px solid #9cc8b4;background:#f1f6f0;margin:10px 0}
+.unit p.example b{color:var(--accent)}.unit p.next{color:var(--muted);font-size:13.5px}
+.unit p.next b{color:var(--copper)}.only-print{display:none}
+@media screen and (max-width:990px){.tour .track{display:block}.tour .case{grid-template-columns:1fr}.track .side{display:flex;flex-wrap:wrap;position:static;gap:4px 18px;margin-bottom:14px}.tour .unit{padding:14px;gap:9px}.unit p{font-size:14px}.tour .exampleBox{padding:12px}.tour .case h2{font-size:22px}.tour{margin-top:15px}.chapter{scroll-margin-top:5px}}
+@media print{.tour,.tour .track,.tour .case,.tour .chapter{display:block;overflow:visible;margin:8px 0}.tour .side,.tour .no-print{display:none}.tour .only-print{display:block}.tour .unit{padding:7px}.unit p,.unit p.next,.tour p{font-size:10pt}.unit p.example{padding:4px;margin:3px 0}.tour .chapter h3{color:var(--ink);background:transparent;break-after:avoid}.tour h4,.tour .unit h4{font-size:11pt}.tour .exampleBox{break-inside:avoid}.tour .case h2{font-size:14pt}}
+</style></head><body>
+<header><div><div class="kicker">惨剧轮回　 /　求解器 4　 /　文字实现规格</div>
+<h1>影响解空间的阶段与实现逻辑</h1>
+<p>FS、BTX 及各自周年版　·　官方角色　·　主人公共享视野　·　默认查询剧本配置及其联合关系</p></div>
+<div class="actions"><button class="btn" id="print">打印全表</button><button class="btn primary" id="export">导出完整文字表 ↓</button></div></header>
+<div class="shelf"><div class="strip">
+<nav aria-label="查阅内容"><button data-tab="0" aria-pressed="true">阶段求解表</button><button data-tab="1">13 步示例</button><button data-tab="2">复合结算</button><button data-tab="3">判定与验收</button></nav>
+<div class="filters" id="filters"><input id="find" type="search" aria-label="搜索阶段、规则或角色" placeholder="搜索阶段、规则或角色"><button class="btn" id="fold">展开全部</button></div>
+</div></div>
+<main id="view"></main>
+<footer><span>2026-12-13　·　实现规格与验收索引，未改动求解器程序</span><span>点击阶段行查看步骤　 /　导出为 Markdown 表格</span></footer>
+<noscript>请启用浏览器内置 JavaScript 查看表格。本页可离线使用。</noscript>
+<script type="application/json" id="logic">{
+  "initial": [
+    [
+      "制作范围",
+      "读模组、周年开关、总轮数、天数、商议与决战设置、公开特规、队长和事件表。",
+      "按版本隔离同名规则。缺失的隐藏信息作未知量，已出示的事实固定。",
+      "规则包版本、公开约束与观察者",
+      "1"
+    ],
+    [
+      "主副线与配额",
+      "枚举仍可行的 Y 与 X 组合。FS 取 1 条 Y、1 条 X，BTX 取 1 条 Y、2 条 X。按制作规则核对角色、身份上限和属性。",
+      "先验配额冲突才删组合。FS「最黑暗的剧本」允许暴徒 0 至 2 名。未到登场日的已知角色仍占名额。",
+      "完整 Y/X 关系及配额条件",
+      "1"
+    ],
+    [
+      "角色特例",
+      "按制作顺序处理局外人、模仿犯及周年因果残片。绑定领地、初始区域、仙人设定值，以及会影响登场的轮回和日期。",
+      "禁止把「临时工？」作为独立制作名额。配置身份、经过制作变更的身份和轮内有效身份分别保留。",
+      "配置、身份映射与登场条件",
+      "14"
+    ],
+    [
+      "事件绑定",
+      "按日期核对每日至多一项预定事件，保留公开名、真实名、当事人和特殊条件的联合关系。",
+      "必须存在同一份完整制作配置满足全部约束。隐藏当事人不得当作已知事实。",
+      "首个联合解空间及可撤销假设",
+      "12"
+    ]
+  ],
+  "phases": [
+    {
+      "id": "loop-start",
+      "name": "轮回开始",
+      "time": "轮回",
+      "kind": "复合结算",
+      "when": "放置、额外授牌、亲友或跨轮效果能区分配置或条件。",
+      "flow": "重置与放置 → 发牌 → 强制批 → 允许的选择",
+      "out": "本轮起始状态、资源和跨轮依据",
+      "skip": "没有区别且符合全部公示时只做一次复原。无前轮也要查独立的本轮规则。",
+      "src": "§3.2 至 §3.4、周年追加",
+      "rows": [
+        [
+          "保留前轮依据",
+          "先保存前轮所有收尾完成后的状态。因果线读有效友好，因果残片读前轮生死及友好，亲友读身份曾否公开。",
+          "首轮不虚构上轮。上轮死亡或移除不自动排除因果线对象。",
+          "每个候选各自的历史读取结果",
+          "134"
+        ],
+        [
+          "重置与放置",
+          "按原规则恢复配置和本轮应登场角色，清理过期指示物、临时状态与使用记录。保留本局知识、跨轮效果和除外牌。",
+          "核对神灵指定轮回。转校生等指定日，临时工？等待规则触发。未登场不等于死亡。",
+          "新轮盘面、角色卡状态与新限次",
+          "1345"
+        ],
+        [
+          "恢复手牌",
+          "进入第 1 天。按规则恢复基础牌、处理额外授予及其公示。声明过的牌和秘密牌按观察权限区分。",
+          "每项授予分别查来源、轮次和先决条件，同一种牌的来源可以不唯一。",
+          "可用手牌、额外牌来源及公开记录",
+          "1245"
+        ],
+        [
+          "处理开局效果",
+          "同一时点的强制项合批。查已公开亲友、黑猫、BTX 因果线，以及周年超越世界线和因果残片。收尾后才处理允许的选择。",
+          "用上一轮终态判断历史条件，用本轮复原盘面应用效果。缺失证据只在越过必须公示的时点后使用。",
+          "首日入口、次数及剩余任务",
+          "12345"
+        ]
+      ],
+      "num": "01",
+      "focus": "额外授牌与身份来源"
+    },
+    {
+      "id": "day-start",
+      "name": "回合开始",
+      "time": "每日 1",
+      "kind": "条件检查",
+      "when": "登场参数、「临时工？」的绑定或到期事项能区分候选。",
+      "flow": "转校生登场 → 当日强制项及角色特性 → 收尾",
+      "out": "在场名单、当事人绑定与有效身份",
+      "skip": "固定登场只更新一次。无差异且无未解释公示时不搜索。",
+      "src": "§4.2",
+      "rows": [
+        [
+          "更新日期",
+          "查日期与登场参数。转校生到指定日期先放置，不能参加此前轮回开始时的效果。",
+          "登场本身不新增任意时点。角色未出现时要区分尚未到日与已到日却缺失应有公示。",
+          "当日入口及更新后的名单",
+          "12345"
+        ],
+        [
+          "处理强制项",
+          "只处理确实到期的强制项。检查临时工死亡且「临时工？」尚未在场时，替代卡登场是否改变可行绑定。",
+          "替代卡按规则进入都市，沿用原配置身份及事件绑定，不复制原卡平民覆盖，不重复登场。",
+          "当前牌面、有效身份、可放牌目标",
+          "1234"
+        ]
+      ],
+      "num": "02",
+      "focus": "登场与隐藏绑定"
+    },
+    {
+      "id": "card-resolution",
+      "name": "行动结算",
+      "time": "每日 4",
+      "kind": "复合结算",
+      "when": "放置合法性、手牌来源、翻牌或行动修正能区分隐藏配置。",
+      "flow": "翻牌 → 全体移动 → 修正 → 全体增加 → 全体减少 → 回收",
+      "out": "位置、实际量、手牌去向与修正依据",
+      "skip": "相同的翻牌、作用对象和修正共算。只有可能改变结果的隐藏修正需要分支。",
+      "src": "§4.3 至 §4.5",
+      "rows": [
+        [
+          "绑定牌与目标",
+          "沿用双方放牌时的选择、持有者、位置和可用张数。通常剧作家 3 张、主人公每人 1 张，同方不重复位置。幻想不能直接放牌。",
+          "已知事实立即约束对应时点。暗牌可留到翻牌时核对，勿预读。不同手牌分配若影响候选就保留关联。",
+          "放置时的合法分配和手牌余量",
+          "1245"
+        ],
+        [
+          "公开与分组",
+          "核对翻牌、持有者与位置。幻想还受所在版图的行动牌作用。检查全场禁止密谋张数及多张希望牌转换。",
+          "所有牌须与两次放牌共同相容。全场至少两张禁止密谋时，按规则使这些禁止密谋牌自身无效。",
+          "已验证的牌、对象与全局修正",
+          "12345"
+        ],
+        [
+          "全体移动",
+          "以同一移动前盘面合并方向、禁止移动、禁行和出口条件，一次提交。跟随等特性按专属时点处理。",
+          "不能先移动一人再决定其他人的原始位置。禁止移动牌只限制适用的行动牌。",
+          "移动后的实际位置和同区关系",
+          "1234"
+        ],
+        [
+          "重查非移动修正",
+          "从新位置重算有效资格。检查时间旅者对禁止友好的修正、邪教徒是否发动及合法保护范围。",
+          "无效化范围不能扩展到无关位置。未发动与发动效果相同时，须核对其余状态是否也等价。",
+          "每个目标实际适用的修正和绑定",
+          "12345"
+        ],
+        [
+          "先增后减",
+          "全体增加作为一步处理，更新常驻并收尾。再对新状态处理全体减少，逐批核对公示。",
+          "不安先增后减。实际数量、有效数量和版图上限分别处理，不以最终净值代替过程。",
+          "各批实际值、派生资格和相应公示",
+          "1234"
+        ],
+        [
+          "回收与除外",
+          "按牌种处理普通回收、本轮耗用、周年除外等结果。",
+          "限次牌被禁止或未改变数值仍可能已用。不得将无变化自动当作未使用。",
+          "手牌库存、已用牌、除外牌及阶段出口",
+          "245"
+        ]
+      ],
+      "num": "03",
+      "focus": "翻牌与行动修正"
+    },
+    {
+      "id": "mastermind-abilities",
+      "name": "剧作家能力",
+      "time": "每日 5",
+      "kind": "复合结算",
+      "when": "强制转移、计数变化或资源消耗能区分身份与主副线。",
+      "flow": "强制批 → 依次选能力 → 重算资格和次数 → 合法结束",
+      "out": "可能来源与各条路径的剩余次数",
+      "skip": "无公示且已关闭时，先查强制结果。允许直接结束时，省去无影响的使用。",
+      "src": "§4.6、§10.2",
+      "rows": [
+        [
+          "入口强制批",
+          "用行动结算后的状态一次判定本时点所有强制项。御神木有有效无视友好时，查实际拥有的指示物和同区合法目标。",
+          "有合法转移就共同核对减少与增加。无目标或无实际指示物可无变化。之后才获得资格不会重开入口。T2 差异单列。",
+          "批后盘面、已处理标记及条件",
+          "1234"
+        ],
+        [
+          "查可能来源",
+          "按下一完整组从表 2 查候选，交表 1 核对当时授权。版图密谋可来自主谋或流言四起。查传谣人、医生、上位存在及获得的能力。",
+          "允许普通任意和获准的友好能力交错。每次只选一项，不走主人公的拒绝分支。来源、目标和区域须共同成立。",
+          "各组可能的原能力及持有者",
+          "1245"
+        ],
+        [
+          "核对区域和门槛",
+          "主谋核对合法作用区域。大人物和 UP 主分别按本次许可绑定领地或标记区域。医生需有效友好至少 2 且有有效无视友好，上位存在需有效友好至少 1 且有有效无视友好。",
+          "医生对同区另一名角色加减实际不安。借用区域不移动角色，也不增加次数。",
+          "每次合法目标、位置模式及使用前状态",
+          "145"
+        ],
+        [
+          "按组更新",
+          "用这次实际变化刷新常驻。学校密谋达到 2 时，不安定因子可在后续取得传谣人能力。上位存在放绝望可能开启医生资格。",
+          "不能用后来的盘面证明较早组合法。次数按持有者与原能力登记。流言四起看本轮，上位存在核对双方共享轮限。",
+          "可继续解释后续公示的路径及资源",
+          "12345"
+        ],
+        [
+          "收尾与空用",
+          "将允许结束作为一种选择，检验所有组及出口。满版图上主谋或流言四起加密谋、医生从实际零不安移除，按省略条件处理。",
+          "只查配置时三例不另开路径。已有证据证明的耗用不能省。若查询隐藏次数或已有明确使用条件，须恢复合法组间使用。",
+          "完整联合支持和可恢复的使用依据",
+          "235"
+        ]
+      ],
+      "num": "04",
+      "focus": "公示来源与剩余次数"
+    },
+    {
+      "id": "protagonist-abilities",
+      "name": "主人公能力",
+      "time": "每日 6",
+      "kind": "复合结算",
+      "when": "已知声明、拒绝与否、实际效果或信息公开可区分候选。",
+      "flow": "强制批 → 声明与目标 → 拒绝判定 → 效果及后续",
+      "out": "合法声明、拒绝条件、揭示结果与共享次数",
+      "skip": "没有应做强制项、已知选择或可区分的结果时，无须枚举未选择的能力。",
+      "src": "§4.7、§10.2",
+      "rows": [
+        [
+          "固定已知选择",
+          "先收齐入口强制项，再按观察顺序固定声明方、角色、能力、区域、目标及其他已知选择。",
+          "查当前有效友好、存活或专属例外、目标合法性、阶段和轮回次数。上一阶段的共享额度继续有效。",
+          "声明涉及的配置条件和绑定",
+          "12345"
+        ],
+        [
+          "判定拒绝",
+          "分别检查不能拒绝、必须拒绝、可选拒绝。普通无视友好允许拒绝，必定无视友好要求拒绝，明确不可拒绝的特性另走原规则。",
+          "看到拒绝只排除不能拒绝的路径。看到接受可以排除必须拒绝的路径。可拒绝不等于一定拒绝。没有收到后续时暂不判断。",
+          "拒绝与接受两侧仍可能的授权",
+          "1234"
+        ],
+        [
+          "结算与揭示",
+          "拒绝不记完成且不耗完成次数。接受后依原文逐步处理。身份、规则、当事人等信息按实际公开对象与同一剧本取交。",
+          "不能把声明当成完成。AI 只调用事件效果时，不登记真实事件发生。获准且处理完成即使盘面不变也可能占次数。",
+          "生效资格、事件历史、剩余次数及新证据",
+          "12345"
+        ],
+        [
+          "处理下一项",
+          "完成后登记一次限次，收齐到期的完成后强制。更新盘面后再判下一次声明或合法结束。",
+          "可以重新合法声明曾被拒绝的能力。友好本身不会因使用而扣掉。若已满足结束要求则转入中断收尾。",
+          "事件阶段可读取的状态与知识",
+          "1345"
+        ]
+      ],
+      "num": "05",
+      "focus": "拒绝与信息公开"
+    },
+    {
+      "id": "incident",
+      "name": "事件",
+      "time": "每日 7",
+      "kind": "复合结算",
+      "when": "有预定事件、到期任务或事件相关证据，发生与未发生均可能缩小当事人范围。",
+      "flow": "查发生条件 → 核对公告 → 逐步执行 → 完成后触发",
+      "out": "当事人关系、真实发生历史及后续状态",
+      "skip": "无预定事件、无到期项且无相关证据时整段略过。",
+      "src": "§4.8、§4.1",
+      "rows": [
+        [
+          "判断发生",
+          "同一剧本内先查日期、真实事件、公开名和当事人。检查黑猫、教主、手下、AI、仙人等适用特性，再用存活、有效不安与限度判断。周年希望之光改按友好。",
+          "发生与未发生都用同一判断。教主查双倍门槛，临时工与替代卡按原绑定处理。不能先假定某人是当事人再另找符合效果的人。",
+          "各当事人会否触发及全部共同条件",
+          "1234"
+        ],
+        [
+          "核对发生记录",
+          "比对公开名、日期及是否发生。发生则登记真实事件。普通未发生不执行事件效果。",
+          "区分未发生、发生但无现象与仅借用效果。黑猫的取消、教主重复执行等特性按原规则处理，重复效果不重复记发生。",
+          "本轮与本局实际发生记录",
+          "1234"
+        ],
+        [
+          "执行效果",
+          "按规定的选择者、合法范围和对象关系绑定。医院事故在医院密谋至少 1 时处理医院全体角色死亡，至少 2 时再包含主人公同批死亡。",
+          "先收齐所有请求，再一起处理不死、护卫和从者替代。检查整批结果，不能因主人公死亡丢弃其他效果。",
+          "实际死亡、消耗、触发事实和结束要求",
+          "12345"
+        ],
+        [
+          "分步与完成",
+          "失踪先移动并收尾，再向当事人当前所在版图加密谋。不安扩散和散播须记住第一人，第二步选另一人。",
+          "第一步无公示不省后一步。整段没有盘面变化才核对无现象。未开始的随后若被中断，来源不算完成。",
+          "步骤位置、绑定及完成资格",
+          "1234"
+        ],
+        [
+          "完成后与中断",
+          "已到达事件完成时点就核对完成公示及愚者等适用强制后续。做完所有到期收尾，再按边界决定去向。",
+          "中断需核实真实结束理由。不可把被截断部分当作正常闭合缺失。不能将无现象等同于没有事件。",
+          "转回合结束前的状态，或直接转轮回结束",
+          "12345"
+        ]
+      ],
+      "num": "06",
+      "focus": "发生与当事人"
+    },
+    {
+      "id": "day-end",
+      "name": "回合结束",
+      "time": "每日 9",
+      "kind": "复合结算",
+      "when": "有效身份、同区人数、死亡与保护、失败或最终日选择有不同解释。",
+      "flow": "刷新有效身份 → 强制批 → 死亡连锁 → 任意能力",
+      "out": "死因、有效身份、失败条件及轮回去向",
+      "skip": "只有所有候选都能产生同一公开结果且后续条件等价时共算。空窗也要检查强制效果。",
+      "src": "§4.10、§6.7",
+      "rows": [
+        [
+          "锁定入口",
+          "读取实际行动方、日期、最终日、在场存活集合、位置、指示物和身份。先刷新常驻。",
+          "BTX 病毒下，适用的存活平民有效不安达到 3 才转为杀人狂，回落到 2 失效。都市密谋达到 2 可使不安定因子获得关键人物能力。",
+          "本批有效身份、获得的能力及目标集合",
+          "134"
+        ],
+        [
+          "收齐强制项",
+          "从同一盘面确定每名杀人狂的同区另一名角色是否恰好 1 人。临时工在场存活且实际指示物合计至少 3 时也进入死亡处理。",
+          "两个杀人狂独处时双方效果都成立。不能边死边重算本批人数。验有死亡和无死亡用同一资格条件。",
+          "全部死亡请求，保留重复项",
+          "1234"
+        ],
+        [
+          "保护与后续",
+          "分别处理不死、护卫、从者替代。统一提交实际死亡，再核对关键人物、心上人和求爱者等强制后续。",
+          "同一人只发生一次生死转换。恋爱双方均死则无人增加不安。只剩一方存活时按文本加 6。已成立的失败不能取消待办。",
+          "每个死亡事实、连锁结果和中断标记",
+          "12345"
+        ],
+        [
+          "任意能力与结束",
+          "若仍可继续，逐项查杀手、BTX 求爱者、时间旅者等授权、条件和次数。允许合法结束。",
+          "时间旅者仅最终日且有效友好至多 2 时可主动造成失败。紧接死亡的失败不一定由死亡触发。每条解释须核对整段。",
+          "正常换日或进入轮回结束，附全部来源依据",
+          "12345"
+        ]
+      ],
+      "num": "07",
+      "focus": "死亡与失败来源"
+    },
+    {
+      "id": "loop-end",
+      "name": "轮回结束",
+      "time": "轮回",
+      "kind": "复合结算",
+      "when": "失败、胜利、亲友公开或跨轮条件能区分 Y、X 和身份配置。",
+      "flow": "保留既有结果 → 核对轮末规则 → 比对胜负 → 保存终态",
+      "out": "下一轮的历史快照或终局支持",
+      "skip": "已有失败仍要查独立披露与跨轮效果。只对完全等价的判定共算。",
+      "src": "§5.1、FS 与 BTX 规则表",
+      "rows": [
+        [
+          "保留既有结果",
+          "沿正常最终日或合法中断到达，保留之前已经成立的失败、主人公死亡、真实事件历史与死亡名单。",
+          "不能要求所有失败都由轮末主线解释。已有失败也不取消独立的强制身份公开。",
+          "轮末判定前提与公开义务",
+          "1234"
+        ],
+        [
+          "检查主线",
+          "FS 「复仇的火种」查主谋初始区域，「守护此地」查学校。BTX「被封印的邪灵」查神社，「巨大定时炸弹X」查魔女初始区域。上述门槛均为版图密谋至少 2。",
+          "BTX「和我签订契约吧！」查关键人物有效密谋至少 2。「改变未来」查本轮蝴蝶效应是否真实发生。不得用当前位置代替初始区域。",
+          "与候选 Y 共同成立的失败条件",
+          "134"
+        ],
+        [
+          "独立公开及收尾",
+          "查 FS、BTX 亲友等轮末强制与必要披露。亲友处于死亡状态须公开身份并判失败。按规则处理轮末选择及后续。",
+          "核对可见的全部记录。若多种原因共同失败，禁止要求每个内部原因各报一次，也不能只保留一个可能原因。",
+          "新增公开信息、失败支持与最终状态",
+          "12345"
+        ],
+        [
+          "匹配去向",
+          "无死亡及失败则主人公胜。失败且有剩余轮回则继承本轮终态。最后一轮失败按决战设置去决战或剧作家胜。",
+          "只用已经观察到的合法去向与胜负。FS 默认无决战，BTX 默认开放。公开特设与当前执行不一致时标明缺口。",
+          "下一轮清盘前快照、决战入口或终局证据",
+          "124"
+        ]
+      ],
+      "num": "08",
+      "focus": "轮末条件与公开身份"
+    },
+    {
+      "id": "final-guess",
+      "name": "最终决战反馈",
+      "time": "终局",
+      "kind": "条件检查",
+      "when": "仅在决战开放且已收到猜测反馈时，反馈可直接约束身份。",
+      "flow": "固定被猜者与答案 → 核对正误 → 反查联合关系",
+      "out": "反馈后的配置关系与终局结论",
+      "skip": "未进入决战或没有反馈时，不额外枚举猜测或预读胜负。",
+      "src": "§5.2、周年追加",
+      "rows": [
+        [
+          "还原答题身份",
+          "按剧本制作完成后的身份及本局登场记录限定答题对象。检查是否重复猜测及已知的回答顺序。",
+          "不使用回合内临时身份。局外人、模仿犯等制作效果保留。周年因果残片被猜作平民也算正确。",
+          "每个猜测在各候选下的正确性",
+          "124"
+        ],
+        [
+          "核对反馈",
+          "正确保留满足回答的配置，错误只删除满足这次回答的配置。与此前所有反馈和约束一起判断。",
+          "任一错误即按规则终局，全部应答项正确才支持主人公胜。只用已收到的反馈与最终公告，不读取真实答案。",
+          "最终存续的联合关系和每次反馈的依据",
+          "12"
+        ]
+      ],
+      "num": "09",
+      "focus": "回答与配置身份"
+    }
+  ],
+  "parts": [
+    {
+      "title": "六张检查表",
+      "cols": [
+        "表号",
+        "用哪张表",
+        "检查内容",
+        "怎样参与求解"
+      ],
+      "rows": [
+        [
+          "01",
+          "阶段能力",
+          "原规则的时点、拥有者、授权条件、步骤、选择者与强制性。",
+          "按阶段装载，包含可能获得的能力和到期任务。没有合法授权就不能用它解释公示。"
+        ],
+        [
+          "02",
+          "公示来源",
+          "该观察者能看到的对象、字段、声明、拒绝、结果及可能来源。",
+          "从下一完整组反查可能原因。考虑保护、替代、遮蔽及其他同时变化。只用于缩小尝试范围。"
+        ],
+        [
+          "03",
+          "强制检查",
+          "触发事实、时点、目标范围、例外与应产生的后续。",
+          "找全同一时点所有强制项。空窗也要检查。没有可见变化不等于没有触发。"
+        ],
+        [
+          "04",
+          "状态变化影响",
+          "谁读取或改变身份、特性、计数、区域人数、目标集合、历史与资源。",
+          "向前找前提，向后找影响。否定条件和空集合也登记依赖。重复到没有新关联，未知依赖回到完整核对。"
+        ],
+        [
+          "05",
+          "能力次数",
+          "持有者、原能力、使用方、共享额度、重置时点和完成记录。",
+          "同能力不同目标与区域不增加次数。双方阶段次数分开，原文共享的轮限共同核对。"
+        ],
+        [
+          "06",
+          "无公示影响 · 预留",
+          "只收录可自由选择、完全无公示、但省略后可能丢失某种剧本解释的行为。",
+          "当前讨论的三例均不填。后续模组出现符合条件的规则，再从原机器规则引入。未证明可以省略时照常处理。"
+        ]
+      ]
+    },
+    {
+      "title": "通用求解流程 · 13 步看懂一次医院事故",
+      "theme": "同样是甲、乙同时死亡，为什么有时能排除两种身份分配，有时一种都不能排除？",
+      "setup": "在 BTX 样例 H 中，甲是医生，乙是住院患者，两人都在医院。丙是男学生，在学校，身上有 1 枚不安。医院有 1 枚密谋。今天预定发生医院事故，乙是当事人，已经达到发生条件。",
+      "start": "为了单独看这次推理，假定前面的证据已把三人的身份限定为求爱者、心上人、魔女各一名。选谁是魔女有 3 种可能，另两人的身份可以对调，所以起初有 3 × 2 = 6 种分配。这些是本例的起点，实战中不能预先把隐藏身份和当事人当作已知。",
+      "rule": "求爱者和心上人是一对。其中一人死亡，另一人还活着，活着的人就要增加 6 枚不安。两人同时死亡，就没有人增加不安。",
+      "observations": "这次依次收到“医院事故发生” → “甲、乙同时死亡” → “丙的不安从 1 变为 7” → “事件完成”，随后事件阶段正常结束。",
+      "focus": "先读到哪一步，就只用已经收到的记录。下面按丙变为 7 的情况演算，再对照另外几种记录。",
+      "sections": [
+        [
+          1,
+          "先弄清楚已经知道什么"
+        ],
+        [
+          4,
+          "找出现在能发生的事"
+        ],
+        [
+          8,
+          "把同一批效果一起算完"
+        ],
+        [
+          11,
+          "处理后续，再决定保留谁"
+        ]
+      ],
+      "steps": [
+        [
+          "接上之前的结果",
+          "沿用上一阶段保留的每种可能。一起带入当时的盘面、已知选择、剩余次数和未办完的事。",
+          "无论谁是魔女，丙原来都有 1 枚不安。记住这个起点，后面才能分清“变为 7”和“增加 7”。",
+          "带着这 6 种可能进入第 2 步。"
+        ],
+        [
+          "确定现在轮到哪条规则",
+          "先接着做完上一步，再查这个时点允许的规则。对所有候选都相同、且不改变后续判断的操作，只算一次。",
+          "现在是事件阶段，先判断医院事故。不能拿回合结束时才发动的杀人狂来解释这里的死亡。",
+          "进入第 3 步。如果上次暂停时已生成公示，分好组后先去第 9 步核对，不重复执行。"
+        ],
+        [
+          "把公示按同时关系分组",
+          "分清已收齐的组、只到一半的组和明确的阶段结束记录。组内保留全部成员，组与组的顺序不变。",
+          "甲死亡和乙死亡属于同一组。只收到甲的记录时，不能先让甲死亡，更不能提前给乙加不安。",
+          "有完整组就去第 4 步。暂时只剩半组或没有新记录，先保存进度。若已明确关闭，即使没有公示也要去第 5 步。"
+        ],
+        [
+          "找出可能的来源",
+          "用下一组公示反查所有可能原因，优先核对最相关的选择。不能据此直接指定唯一来源。",
+          "第一组报医院事故发生，接着甲、乙一起死亡。先查这一次事故能否解释两人的死亡。若在剧作家能力阶段看到学校密谋加 1，则要同时保留主谋和流言四起两个可能来源。",
+          "把可能来源带到第 5 步，连同没有直接公示的强制项一起查。"
+        ],
+        [
+          "找齐必须发生的事",
+          "对每套候选分别判断哪些效果一定成立。条件未知就分开检查满足和不满足条件的候选。已经满足条件的强制效果不能放弃。",
+          "乙存活且达到事件门槛，医院事故必须发生。医院有 1 枚密谋，医院内所有角色都受到死亡效果。还没到 2 枚，不会由这条规则同时造成主人公死亡。",
+          "把同一时点必须执行的效果交给第 6 步。若确实进入自由选择时点，才分别尝试合法发动和结束。"
+        ],
+        [
+          "找齐会改变结果的规则",
+          "检查谁能改变条件、保护目标、替代效果或在事后触发。继续追查新发现的关联，分清本批和后续。",
+          "先查甲、乙是否有不死、护卫或从者代死。本例都没有。恋爱双方的能力可能影响丙，要等实际死亡确定后才判断。",
+          "把现在要算的效果与稍后再查的事项分开，进入第 7 步。"
+        ],
+        [
+          "核对目标、次数和共享限制",
+          "把选择放回同一份剧本与使用记录里，检查所有目标是否同时合法、次数是否够用。",
+          "医院事故必须覆盖医院内的甲和乙，不能只选甲。另以主谋的次数为例，若主谋本阶段已给学校加过密谋，同一人就不能再用同一能力给角色加密谋。",
+          "只把合法组合交给第 8 步。没有限次或选择冲突时直接通过。"
+        ],
+        [
+          "在同一个起点上算完一批",
+          "先确定本批所有已成立效果，再按保护与替代规则求出实际结果，一次更新盘面。每个真正死亡的人只记一次死亡。",
+          "甲、乙开始时都活着，结算后一起死亡。即使两人恰好是一对，也没有“甲先死、乙暂时活着”的中间状态。",
+          "有公示就去第 9 步逐组核对。没有公示也要保留变化，直接去第 10 步。"
+        ],
+        [
+          "用整组公示核对结果",
+          "按产生顺序逐组核对对象、数值和同时关系。每产生一组就检查一次，包括事件发生与完成公示。对不上的解释才淘汰。",
+          "“事件发生”已核对。六种分配都能产生“甲、乙同批死亡”，所以这时仍有 6 种。若实收记录把两人拆成两组，六种都对不上。",
+          "匹配后从原位置继续，本批算完就去第 10 步。若规则还要求额外公示，但阶段已关闭，排除这条解释。记录暂时停下就去第 13 步保存进度。"
+        ],
+        [
+          "更新仍在生效的条件",
+          "按整批结算后的盘面，重算受影响的存活对象、有效数量、身份与能力。已经过去的时点不重开。",
+          "甲、乙都已死亡。若要给仍活着的另一方加不安，只可能加给丙。另以 BTX 不安定因子为例，学校密谋从 1 到 2 后，它才获得传谣人能力，不能提前用。",
+          "用更新后的条件进入第 11 步。"
+        ],
+        [
+          "检查这次变化引出的强制后续",
+          "把真正发生的变化逐项交给对应规则。新触发的效果按时点另起一批，处理后回到原任务。",
+          "若丙是魔女，甲、乙恰好是一对，2 种分配都不加不安。若丙是求爱者或心上人，另一方已死，4 种分配都必须让丙从 1 变为 7。",
+          "有新强制项就把新时点交给第 5 步，不重算原批。新的一批处理完，回到原来停下的位置。所有到期的后续都处理完，再去第 12 步。"
+        ],
+        [
+          "判断是否完成、继续或中断",
+          "原文处理完才登记完成和次数，完成后触发也要处理。若已要求立即结束，做完到期的必须后续再停止，不开始未执行的“随后”。",
+          "预期直接完成的 2 种分配，在第 9 步对不上“丙变为 7”。另外 4 种随后都能核对事件完成。若医院原有 2 枚密谋，主人公会同批死亡，丙应加的 6 枚不安仍要处理。",
+          "有完成后强制项回第 5 步。无中断且还有下一段或新的合法时点，回第 2 步。中断已收尾、正常结束或暂时没有新记录，去第 13 步。"
+        ],
+        [
+          "回头核对整条解释",
+          "从最后能对上记录的位置向前查。一个剧本只要还有一条合法解释就保留，所有解释都已证明失败才排除。未算完的部分标为待定。",
+          "还剩 4 种。丙一定不是魔女，甲、乙中恰有一人是魔女。丙仍可能是求爱者，也可能是心上人。仅凭这次增加不安，分不出两者。",
+          "正常关闭就交给下一个会影响求解的阶段，中断则转到规则指定的阶段。尚未关闭就保留解释和待办，收到新记录后从第 3 步续算。"
+        ]
+      ],
+      "variants": [
+        [
+          "H5",
+          "只收到两人死亡",
+          "还没有收到下一组，也没有结束标记。丙可能稍后加不安，六种分配都要保留。",
+          [
+            "P1",
+            "P2",
+            "P3",
+            "P4",
+            "P5",
+            "P6"
+          ]
+        ],
+        [
+          "H2",
+          "丙变为 7，随后完成",
+          "丙实际增加了 6 枚不安，必须是存活的恋爱双方之一。甲、乙中恰有一人是魔女。",
+          [
+            "P3",
+            "P4",
+            "P5",
+            "P6"
+          ]
+        ],
+        [
+          "H1",
+          "直接公示事件完成",
+          "事件完成已经越过应当增加不安的时点。丙只能是魔女，甲、乙的身份可对调。",
+          [
+            "P1",
+            "P2"
+          ]
+        ],
+        [
+          "H8",
+          "丙变为 6，随后完成",
+          "丙从 1 变成 6 只加了 5。这里的合法结果只有不增加或加 6。第 3 组与全部候选冲突，应报告本例无解。",
+          []
+        ]
+      ],
+      "last": "“还没收到下一条”和“下一条已经是事件完成”会得到不同答案。前者需要等待，后者已经能证明丙没有在应当增加不安的时点增加不安。",
+      "flow": "第 1 至 3 步准备记录，第 4 至 9 步解释眼前这一组，第 10 至 12 步处理变化带来的后果，第 13 步只保留整段能连起来的解释。第 9 步每次有公示就调用，处理完回到原来的位置。"
+    },
+    {
+      "title": "复合规则的合并方式",
+      "cols": [
+        "类型",
+        "相互关系",
+        "怎么计算",
+        "不能漏掉的情况"
+      ],
+      "rows": [
+        [
+          "A",
+          "同时成立",
+          "同一批统一读批前状态，先收齐来源，禁止枚举先后。",
+          "两名杀人狂单独同区时，两项击杀都成立。死亡不能取消对方本批效果。"
+        ],
+        [
+          "B",
+          "争用资源",
+          "每项死亡先判不死，未挡下才扣护卫，仍未阻止才查从者代替。转给从者的请求重查其不死与剩余护卫。",
+          "从者自己与替人各承受一次时，一枚护卫只能挡一次。多人死亡统一提交，同一人只死亡一次。"
+        ],
+        [
+          "C",
+          "前后依赖",
+          "分步效果先完成前一步和收尾。下一步读新状态，保留已绑定对象，按文本复查目标。",
+          "失踪第一步无移动公示仍要继续加密谋。不安扩散第二个目标须与第一人不同。"
+        ],
+        [
+          "D",
+          "资格变化",
+          "一次提交后再重算实际位置、有效数量、身份和获得的能力。只更新尚未到达的判断。",
+          "有效友好＝友好＋希望。有效不安＝不安＋绝望。有效密谋＝max(0, 密谋＋绝望－希望)。实际移除按实际量。"
+        ],
+        [
+          "E",
+          "多级触发",
+          "真实变化触发新的强制项，同一后续时点合批。嵌套处理后返回原任务，直到到期工作全部结束。",
+          "每次真实触发分别记账。相同状态不反复触发常驻，不能按规则名全局去重，不能按固定层数截断。"
+        ],
+        [
+          "F",
+          "同一现象多来源",
+          "按每个来源保留各自条件、次数和未完事项。用后面的组回查早先选择。",
+          "死亡后失败可以是关键人物的强制，也可能是最终日另一次合法任意。不能认定相邻公示必有因果。"
+        ],
+        [
+          "G",
+          "结束与完成",
+          "立即结束一旦成立就保留。已成立效果、已到期强制与已到时点的完成后处理全部收尾。",
+          "不启动尚未开始的随后或新任意。被截断来源不记完成。内部死亡和失败同批新增时按公开协议核对，不能要求两条独立公示。"
+        ],
+        [
+          "H",
+          "无公示与省算",
+          "若动作可不做，无已知使用要求，唯一差异为少一次自身任意机会，且跳过能复现所有后继及查询答案，则省去该分支。",
+          "满版图上的主谋、流言四起及医生移除实际 0 不安，均不增加配置。隐藏次数查询须按原时点恢复，不能断言没用过。"
+        ],
+        [
+          "I",
+          "独立与共算",
+          "批前读取相同的条件只算一次。后继共用须保证可读取状态、进度、次数、观察游标、未决绑定和任务等价。",
+          "只对已证互不影响且公示顺序和查询不区分的选择省排列。共享运算后保留每条来路。"
+        ]
+      ]
+    },
+    {
+      "title": "证据边界和输出",
+      "cols": [
+        "标识",
+        "出现条件",
+        "应当保留或返回",
+        "不得作出的判断"
+      ],
+      "rows": [
+        [
+          "OPEN",
+          "完整组后暂时没有关闭边界",
+          "能走到当前前缀的全部支持、下一步任务和待比较结果。",
+          "不得用末尾沉默删除必须在稍后公示的解释。"
+        ],
+        [
+          "PARTIAL_GROUP",
+          "末组尚未收齐",
+          "只提交此前完整组，缓存末组原记录，收到全部成员后一次处理。",
+          "不能先用一名死者排除另一名同批死者。"
+        ],
+        [
+          "EXACT",
+          "正常关闭且核对完成",
+          "所有已知选择一致、整组匹配、没有额外公示、存在合法正常出口。",
+          "不能强求所有可选能力都发动。无公示强制仍要检查。"
+        ],
+        [
+          "EXACT · 中断",
+          "有合法结束原因，收尾与中断边界完整匹配",
+          "保留中断原因、已完成项、未执行项与中断去向，标记 interrupted=true。",
+          "不能用正常尾部未发生的内容反推隐藏条件。"
+        ],
+        [
+          "NO_SOLUTION",
+          "所有相关解释均已证失败",
+          "给出最早失去全部支持的 ENTRY、组号或 END，以及对应原记录、规则及绑定。",
+          "基础范围无解先报告冲突。仅某个假设无解不影响其他候选。"
+        ],
+        [
+          "RULE_GAP",
+          "规则正文与正向执行出现影响结论的差异",
+          "分别报告两侧关系与首个差异。例 T2 为御神木能否选择实际不存在的种类。",
+          "争议部分不得作无条件排除。无法覆盖的规则用 UNSUPPORTED 标注。"
+        ],
+        [
+          "PAUSED",
+          "尚未算完或剩余支持可能影响判断",
+          "保留检查点与未决范围。新增记录从末个完整且未假定关闭的进度续算。",
+          "不得把尚未排除当作已有完整见证。"
+        ],
+        [
+          "输入待核",
+          "结构错误或缺必要上下文",
+          "错序、跳号或分组冲突报 INVALID_INPUT。缺入口或分组依据报 INCOMPLETE_INPUT。",
+          "未提交的合法尾组按半组处理。不能把数据错误转成角色排除。"
+        ],
+        [
+          "联合判断",
+          "同一非空范围分别检查命题及反面",
+          "正面有见证且反面证空为一定是，反面有见证且正面证空为一定不是。两边都有见证为可能是。",
+          "尚未判完的可能是单独标记。每条结论保留观察组、原规则、持有者、绑定、状态与支持关系。"
+        ]
+      ]
+    }
+  ],
+  "refs": [
+    [
+      "求解器 4 解空间定义",
+      "solver4-solution-space.html"
+    ],
+    [
+      "通用复合规则实现步骤",
+      "solver4-compound-steps.md"
+    ],
+    [
+      "剧作家阶段细则",
+      "solver4-mastermind-phase-spec.md"
+    ],
+    [
+      "复合规则 41 例",
+      "solver4-compound-steps.cases.json"
+    ],
+    [
+      "剧作家阶段 30 例",
+      "solver4-mastermind-phase.cases.json"
+    ],
+    [
+      "通用规则 §2 至 §6、§10",
+      "../../facts/text/articles/156717aa7f6b1574.txt"
+    ],
+    [
+      "FS",
+      "../../facts/text/modules/13222d412f58d5ab.txt"
+    ],
+    [
+      "BTX",
+      "../../facts/text/modules/6145e115e8bfb5ab.txt"
+    ],
+    [
+      "周年追加",
+      "../../facts/text/articles/cddea332129b696d.txt"
+    ],
+    [
+      "正向模型",
+      "../../packages/engine/src/runtime/model.ts"
+    ],
+    [
+      "角色交互",
+      "../../packages/content/src/official/interaction-rules.ts"
+    ],
+    [
+      "观察契约",
+      "../../packages/contracts/src/game.ts"
+    ],
+    [
+      "求解器 4 契约",
+      "../../packages/contracts/src/solver4.ts"
+    ],
+    [
+      "阶段执行",
+      "../../packages/engine/src/runtime/engine.ts"
+    ],
+    [
+      "结算与披露",
+      "../../packages/engine/src/runtime/settlement.ts"
+    ]
+  ],
+  "proof": {
+    "title": "已有关联样例",
+    "cols": [
+      "样例",
+      "检查重点",
+      "输入差别",
+      "预期联合结果或首个冲突"
+    ],
+    "rows": [
+      [
+        "H1–H8、I1–I6",
+        "医院事故与死亡后触发",
+        "两人同批死亡后，存活的第三人是否增加 6 不安。医院密谋为 2 时还会同批出现主人公死亡。",
+        "H1 只留 P1、P2。H2 和 I2 保留 P3 至 P6。I2 必须收尾并以中断关闭。H6 拆分死亡组在 G2 冲突。"
+      ],
+      [
+        "V1–V6、W1、Z1–Z2",
+        "妄想扩大病毒",
+        "两个平民有效不安分别为 3 和 3、2 和 2、3 和 2。将实际死亡、闭合无死亡、半组分别检查。",
+        "V1 互杀只留病毒配置。V2 正常空窗只留另一配置。W1 两套均可。V4 半组不得排除。"
+      ],
+      [
+        "F1–F4、N1–N4",
+        "两组公示的多种解释",
+        "同一组死亡接一组失败。只改变是否最终日，或在第一组后直接关闭。",
+        "F1 保留 K、T，N1 只留 K。F2、N2 均只留 T。没有边界的 F3、N3 均留 K、T。"
+      ],
+      [
+        "G1–G2、S1–S2",
+        "保护与替代",
+        "护卫分别放在大小姐或从者身上。",
+        "G1、S1 结果都是从者和刑警死亡，但 S1 出现代死和两次请求。G2、S2 在 G2 公示组冲突。"
+      ],
+      [
+        "D1–D6",
+        "先后与空步骤",
+        "失踪先移动再加密谋。留在原地没有移动公示。",
+        "D1、D2 可行。D3 错版图在 G3 冲突，D4 合组在 G2 冲突，D6 提前关闭在 END 冲突。"
+      ],
+      [
+        "剧作家阶段 30 例",
+        "来源、区域、次数与周年",
+        "同一批输入先核对完整路径，再只查剧本配置，比较三类无公示使用省略前后。",
+        "只查配置时投影应一致。T2 单列争议，正文保留 N，当前正向执行保留 N、T。"
+      ]
+    ]
+  }
+}</script>
+<script>
+'use strict';
+const byId=id=>document.getElementById(id);
+const {initial,phases,parts,refs,proof}=JSON.parse(byId('logic').textContent);
+const routes=['stages','steps','combined','verify'];
+const mainCols=['阶段','何时影响求解','按什么顺序处理','何时可以省算','传向后续'];
+const stepCols=['步骤','执行逻辑','排除依据与例外','保留内容','查表'];
+const mainWidths=[17,21,23,23,16],stepWidths=[14,30,30,16,10];
+const conditions='只有规则能区分剧本、改变联合关系，或留下可被后续证据区分的状态时，才展开搜索。其余情况只更新一次必要状态并核对公示。';
+const folded='双方放牌的已知条件并入行动结算，保留原放牌时点。轮末去向和胜负并入对应结果。纯商议、队长交替及固定记账不单列。';
+const premise='初始剧本约束只建立一次。后续每一行都从上一段保留下来的同一套剧本、状态与选择继续。条件相同的部分可以共算，不能把不同路径的身份、次数和效果拼成一条解释。';
+const flow='先从当前时点找齐必须发生的事，再从公示反查可能原因。让两边在同一段合法过程中对上。未完成的步骤始终先于新的自由选择。';
+const known='已知差异 · 御神木 T2　规则正文要求转移实际拥有的指示物。当前正向执行允许选择数量为零的种类，可能额外保留一条无公示解释。两侧结果分列。';
+const scope='下列样例限于给定的入口候选。41 条复合样例和 30 条剧作家阶段样例用于核对已有情况，没有覆盖所有角色组合和所有阶段。';
+const order='同批先收齐，再一起提交。新触发的强制效果另起一批。等所有已到期的后续处理完，才决定能否开始原文的下一步。';
+const facts='六张表索引已有 RuleProgram、Ability、Step、ChoiceSpec、Condition、Value、Selector、Effect。制作和常驻继续读取 RulePack、setupRules 与角色特性。表号是审阅提示，不能限制其他适用规则。';
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const note=(s,w=false)=>'<div class="note'+(w?' warning':'')+'">'+esc(s)+'</div>';
+const heading=(s,t='',p=false)=>'<div class="titleline'+(p?' print-new':'')+'"><h2>'+esc(s)+'</h2><span class="count" role="status">'+esc(t)+'</span></div>';
+function frame(cols,widths,body,cls='gentable'){
+ return '<table class="'+cls+'"><colgroup>'+widths.map(w=>'<col style="width:'+w+'%">').join('')+'</colgroup><thead><tr>'+cols.map(x=>'<th scope="col">'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table>'
+}
+const box=s=>'<div class="box">'+s+'</div>';
+const cells=(cols,r)=>r.map((x,i)=>'<td data-label="'+esc(cols[i])+'">'+x+'</td>').join('');
+const gen=(g,w)=>heading(g.title)+box(frame(g.cols,w||[10,19,36,35],g.rows.map(r=>'<tr>'+cells(g.cols,r.map(esc))+'</tr>').join('')));
+const tabs=[...document.querySelectorAll('nav button')], opened=new Set();
+let tab=Math.max(0,routes.indexOf(location.hash.slice(1)));
+function steps(rows){
+ return frame(stepCols,stepWidths,rows.map((r,i)=>'<tr>'+cells(stepCols,[esc((i+1)+'　'+r[0]),...r.slice(1,4).map(esc),'<span class="rule">'+esc([...r[4]].join('·'))+'</span>'])+'</tr>').join(''),'child')
+}
+function sub(p){return '<div class="sub"><b>'+esc(p.name)+'　·　'+p.rows.length+' 步</b><span class="code">'+esc(p.id)+'　 /　'+esc(p.src)+'</span></div>'+steps(p.rows)}
+function query(){return byId('find').value.toLowerCase().trim()}
+function shown(){const q=query();return phases.filter(p=>!q||JSON.stringify(p).toLowerCase().includes(q))}
+function rowdata(p){return [p.num+' '+p.name,p.when,p.flow,p.skip,p.out]}
+function overview(printMode){
+ const list=printMode?phases:shown();
+ let body='';
+ for(const p of list){
+   const on=!printMode&&opened.has(p.id)
+   const first='<button class="trigger" aria-expanded="'+on+'" aria-controls="detail-'+p.num+'"><span class="num">'+p.num+'</span><span>'+esc(p.name)+'</span><span class="toggle">'+(on?'−':'+')+'</span></button><span class="mini">'+esc(p.focus)+'</span>'
+   const vals=[first,...rowdata(p).slice(1).map(esc)];
+   body+='<tr class="phase'+(on?' open':'')+'" data-id="'+p.id+'">'+cells(mainCols,vals)+'</tr>'
+   if(!printMode)body+='<tr class="detail" id="detail-'+p.num+'" '+(on?'':'hidden')+'><td colspan="5">'+sub(p)+'</td></tr>'
+ }
+ let html=heading('需要判断的时点',list.length+' / '+phases.length+' 项　·　'+list.reduce((s,p)=>s+p.rows.length,0)+' 条步骤'+(printMode?'':'　·　点击任一行展开'))+note(conditions);
+ html+=list.length?box(frame(mainCols,mainWidths,body,'overview')):note('没有匹配的时点。请换一个关键词，或清空搜索。',true);
+ html+='<p class="explain">'+esc(folded)+'</p>';
+ if(printMode)html+=phases.map(p=>heading(p.num+'　'+p.name,p.src+'　 /　'+p.id)+box(steps(p.rows))).join('')
+ return html
+}
+const tour=parts[1];
+let selectedCase=1;
+function studyResult(){
+ const [id,title,why,ids]=tour.variants[selectedCase]
+ const cards=[['甲',[5,6]],['乙',[3,4]],['丙',[1,2]]].map(([person,nums])=>{
+  const n=nums.filter(k=>ids.includes('P'+k)).length;
+  return '<div class="'+(n?'yes':'no')+'">'+person+'是魔女<small>'+(n?'保留 '+n+' 种':'排除')+'</small></div>'
+ }).join('')
+ return '<div class="result"><strong class="'+(ids.length?'':'none')+'">'+(ids.length?'剩 '+ids.length+' 种':'无解')+'</strong><span>'+esc(why)+'</span></div><div class="pairlist">'+cards+'</div><p>每个魔女人选对应两种分配，另两人的身份可以互换。样例 '+esc(id)+'。</p>'
+}
+function walk(){
+ const t=tour;
+ const options=t.variants.map((v,i)=>'<button class="btn" data-choice="'+i+'" aria-pressed="'+(i===selectedCase)+'">'+esc(v[1])+'</button>').join('')
+ const question='<div class="case"><div><div class="kicker">BTX　/　医院事故　/　6 种身份分配</div><h2>'+esc(t.theme)+'</h2><p>'+esc(t.setup)+'</p><p>'+esc(t.start)+'</p><p>'+esc(t.rule)+'</p></div>'
+ const controls='<div class="exampleBox"><h3>甲、乙同时死亡，接下来看到什么？</h3><div class="no-print"><div role="group" aria-label="选择死亡后的记录" class="switches">'+options+'</div><div aria-live="polite" id="result">'+studyResult()+'</div></div><div class="only-print">'+t.variants.map(([id,label,why,ids])=>'<p><b>'+esc(label)+'（'+esc(id)+'）　'+ids.length+' 种</b>　'+esc(why)+'</p>').join('')+'</div></div></div>'
+ const links=t.sections.map(([start,label],i)=>'<button data-scroll="segment'+i+'"><b>'+start+' — '+((t.sections[i+1]?.[0]??14)-1)+' 步</b>'+esc(label)+'</button>').join('')
+ const content=t.sections.map(([start,label],i)=>{
+   const end=(t.sections[i+1]?.[0]??14)-1
+   const units=t.steps.slice(start-1,end).map(([title,doWhat,ex,next],j)=>'<section class="unit"><span>'+String(start+j).padStart(2,'0')+'</span><div><h4>'+esc(title)+'</h4><p>'+esc(doWhat)+'</p><p class="example"><b>举例　</b>'+esc(ex)+'</p><p class="next"><b>下一步　</b>'+esc(next)+'</p></div></section>').join('')
+   return '<div class="chapter" id="segment'+i+'"><h3>'+esc(label)+'</h3>'+units+'</div>'
+ }).join('')
+ return '<article class="tour">'+question+controls+note(t.last)+'<h2>'+esc(t.title)+'</h2><p class="explain">'+esc(t.observations)+'</p><div class="track"><aside class="side no-print">'+links+'<button data-scroll="lookups">查看六张检查表 ↓</button></aside><div>'+content+'</div></div></article>'
+}
+function common(){return walk()+'<div id="lookups">'+heading('起点与六张检查表','初始条件只建立一次')+note(premise)+box(steps(initial))+gen(parts[0],[8,18,33,41])+note(facts)+'</div>'}
+function combine(){return heading('一批效果怎样一起算')+note(order)+gen(parts[2],[8,18,35,39])+note(flow)}
+function end(){return heading('从证据得到联合结论')+note(known,true)+gen(parts[3],[18,22,32,28])+gen(proof,[20,19,30,31])+note(scope)+
+ '<div class="no-print">'+heading('规则与说明','相对路径指向本仓库中的原文和样例')+box('<div class="links">'+refs.map(([n,l])=>'<a target="_blank" rel="noopener" href="'+esc(l)+'">'+esc(n)+'</a>').join('')+'</div>')+'</div>'}
+function refresh(){
+ byId('filters').hidden=tab!==0;
+ tabs.forEach((b,i)=>b.setAttribute('aria-pressed',String(tab===i)))
+ const items=shown();
+ byId('fold').disabled=!items.length;
+ byId('fold').textContent=items.length&&items.every(p=>opened.has(p.id))?'收起全部':'展开全部';
+ byId('view').innerHTML=[()=>overview(false),common,combine,end][tab]()
+}
+function showTab(i){tab=i;refresh();window.scrollTo(0,0)}
+tabs.forEach((b,i)=>b.onclick=()=>{if(location.hash==='#'+routes[i])showTab(i);else location.hash=routes[i]})
+window.addEventListener('hashchange',()=>showTab(Math.max(0,routes.indexOf(location.hash.slice(1)))))
+byId('view').onclick=e=>{
+ const pick=e.target.closest('button[data-choice]')
+ if(pick){
+   selectedCase=Number(pick.dataset.choice)
+   document.querySelectorAll('[data-choice]').forEach(b=>b.setAttribute('aria-pressed',String(b===pick)))
+   byId('result').innerHTML=studyResult()
+   return
+ }
+ const scroll=e.target.closest('button[data-scroll]')
+ if(scroll){byId(scroll.dataset.scroll).scrollIntoView({block:'start'});return}
+ const row=e.target.closest('tr.phase');if(!row)return
+ const id=row.dataset.id, fileFocus=document.activeElement===row.querySelector('button');
+ if(opened.has(id))opened.delete(id);else opened.add(id)
+ refresh()
+ if(fileFocus)document.querySelector('tr[data-id="'+id+'"] button').focus({preventScroll:true})
+}
+byId('find').oninput=()=>{opened.clear();if(query())shown().forEach(p=>opened.add(p.id));refresh()}
+byId('fold').onclick=()=>{const items=shown(),close=items.every(p=>opened.has(p.id));items.forEach(p=>close?opened.delete(p.id):opened.add(p.id));refresh()}
+function markdown(){
+ const lines=['# 求解器 4　影响解空间的阶段与实现逻辑','',document.querySelector('header p').textContent,'',conditions,'',folded,'',premise,'']
+ const head=(name)=>lines.push('## '+name,'')
+ const table=(cols,rows)=>{for(const r of [cols,cols.map(()=>'---'),...rows])lines.push('| '+r.map(x=>String(x).replaceAll('|','&#124;')).join(' | ')+' |');lines.push('')}
+ const tasks=rows=>table(stepCols,rows.map((r,i)=>[(i+1)+'　'+r[0],...r.slice(1,4),[...r[4]].join('、')]))
+ head(tour.title)
+ lines.push(tour.theme,'',tour.setup,'',tour.start,'',tour.rule,'',tour.observations,'',tour.focus,'',tour.flow,'')
+ tour.steps.forEach(([title,task,ex,next],i)=>{
+  const section=tour.sections.find(([n])=>n===i+1)
+  if(section)lines.push('### '+section[1],'')
+  lines.push('**第 '+(i+1)+' 步　'+title+'**','',task,'','> **举例**　'+ex,'','**下一步**　'+next,'')
+ })
+ lines.push('### 只换死亡后的下一条公示','',...tour.variants.map(([id,title,why,ids])=>'- **'+title+'（'+id+'）**　剩 '+ids.length+' 种。'+why),'','**'+tour.last+'**','')
+ head('阶段求解表');table(mainCols,phases.map(rowdata));head('一次性制作约束');tasks(initial)
+ lines.push(facts,'',flow,'',order,'')
+ for(const g of [parts[0],parts[2]]){head(g.title);table(g.cols,g.rows)}
+ for(const p of phases){head(p.num+'　'+p.name+'（'+p.id+'）');lines.push('依据　'+p.src,'',p.when+' '+p.skip,'');tasks(p.rows)}
+ for(const g of [parts[3],proof]){head(g.title);table(g.cols,g.rows)}
+ lines.push(known,'',scope,'','## 仓库内参考位置','',...refs.map(([title,url])=>'- '+title+'　'+(url.startsWith('../../')?url.slice(6):'docs/architecture/'+url)),'')
+ return lines.join('\n')
+}
+byId('export').onclick=()=>{const loc=URL.createObjectURL(new Blob([markdown()],{type:'text/markdown;charset=utf-8'}));const a=document.createElement('a');a.href=loc;a.download='求解器4-阶段实现逻辑表.md';a.click();setTimeout(()=>URL.revokeObjectURL(loc),3500)}
+byId('print').onclick=()=>window.print()
+window.addEventListener('beforeprint',()=>{byId('view').innerHTML=overview(true)+common()+combine()+end()})
+window.addEventListener('afterprint',refresh)
+refresh()
+</script></body></html>

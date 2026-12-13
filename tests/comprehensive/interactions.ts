@@ -193,6 +193,13 @@ check('classify-report', [312, 314], '绝密报告根据公开身份名判定，
   phase(l, 'loop-end');
   assert.equal(l.state.failed, true);
 });
+check('classified-extra-identities', [313], '绝密报告的副线可追加不安定因子和魔术师', () => {
+  const { plots } = lab('MZ').pack;
+  for (const [identity, x] of [['不安定因子', 'X异因子'], ['魔术师', '心无灵犀']] as const) {
+    assert.ok(!plots['绝密报告']!.identities[identity]);
+    assert.ok(plots[x]!.identities[identity]! > 0);
+  }
+});
 check('factor-corpse', [327, 328], 'X异因子不选尸体，不借大人物领地放密谋', () => {
   const l = lab('MZ');
   l.state.setup.x = ['X异因子'];
@@ -210,7 +217,7 @@ check('factor-corpse', [327, 328], 'X异因子不选尸体，不借大人物领�
     !x.state.pending?.options.some((c) => c.kind === 'ability' && c.ability === 'factor-intrigue'),
   );
 });
-check('initial-position', [210, 211, 285, 470], '炸弹读取初始区域，未登场神灵魔女仍计数', () => {
+check('initial-position', [210, 211], '炸弹读取初始区域，未登场神灵魔女仍计数', () => {
   const l = lab('BTX');
   l.state.setup.y = '巨大定时炸弹X';
   character(l, 'a', '神灵', '魔女').status = 'absent';
@@ -223,6 +230,32 @@ check('initial-position', [210, 211, 285, 470], '炸弹读取初始区域，未�
   assert.equal(x.state.characters.a!.initialArea, 'city');
   effects(x, { op: 'move', target: 'a', area: 'school' });
   assert.equal(x.state.characters.a!.initialArea, 'city');
+});
+check('celebrity-upheaval-initial-area', [285, 470], '网络名流和骤变读取手下本轮放置地、从者剧本初始地', () => {
+  for (const who of ['手下', '从者']) {
+    for (const name of ['网络名流', '骤变']) {
+      const l = lab('LL');
+      character(l, 'a', who, '平民', 'city');
+      const initial = who === '手下' ? 'school' : 'city';
+      if (who === '手下') effects(l, { op: 'place', target: 'a', area: initial });
+      effects(l, { op: 'move', target: 'a', area: 'hospital' });
+      assert.equal(l.state.characters.a!.area, 'hospital');
+      if (name === '网络名流') {
+        character(l, 'b', '职员', name, initial).counters.goodwill = 3;
+        character(l, 'c', '医生', '平民', 'hospital');
+        ability(l, 'b', 'office-worker');
+        assert.equal(l.state.characters.a!.counters.goodwill, 1);
+        assert.equal(l.state.characters.c!.counters.goodwill, 0);
+      } else {
+        l.state.characters.a!.counters.paranoia = 5;
+        l.state.boards.hospital = 2;
+        incident(l, '骤变');
+        assert.equal(l.state.incidents.length, 1);
+        assert.equal(l.state.boards[initial], 2);
+        assert.equal(l.state.protagonistDead, false);
+      }
+    }
+  }
 });
 check('loss-timing', [35, 385, 386], '达贡和染血按轮回末判断，零EX也满足阈值', () => {
   const l = lab('WM');
@@ -323,12 +356,29 @@ check(
   [293, 294, 295, 370],
   '双胞胎改变事件计算位置，但尸体留在实际位置；远方不取对角',
   () => {
-    const l = lab('MC');
-    character(l, 'a', '男学生', '双胞胎', 'school').counters.paranoia = 2;
-    l.state.boards.hospital = 1;
-    incident(l, '医院事故');
-    assert.equal(l.state.characters.a!.status, 'dead');
-    assert.equal(l.state.characters.a!.area, 'school');
+    for (const [area, expected] of [['school', 'dead'], ['hospital', 'alive'], ['far', 'alive']] as const) {
+      const l = lab('MC');
+      character(l, 'a', '男学生', '双胞胎', area).counters.paranoia = 2;
+      l.state.boards.hospital = 1;
+      incident(l, '医院事故');
+      assert.equal(l.state.incidents.length, 1);
+      assert.equal(l.state.characters.a!.status, expected);
+      assert.equal(l.state.characters.a!.area, area);
+    }
+    for (const [area, virtual] of [['hospital', 'school'], ['far', 'far']] as const) {
+      const l = lab('MC');
+      character(l, 'a', '住院患者', '双胞胎', area).counters.paranoia = 2;
+      character(l, 'b', '女学生', '平民', virtual);
+      character(l, 'd', '职员', '平民', virtual);
+      character(l, 'c', '医生', '平民', 'hospital');
+      incident(l, '连续杀人');
+      const options = l.state.pending!.options;
+      assert.ok(options.some(c => c.kind === 'select' && c.value === 'b'));
+      assert.ok(!options.some(c => c.kind === 'select' && c.value === 'c'));
+      drain(l, ['b']);
+      assert.equal(l.state.characters.b!.status, 'dead');
+      assert.equal(l.state.characters.a!.area, area);
+    }
   },
 );
 check('lockdown-moves', [303, 311], '封锁公开版图并禁止能力进出', () => {

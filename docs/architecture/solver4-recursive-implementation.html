@@ -1,0 +1,28 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>求解器4：递归结果链与八小时交叉测试</title>
+<style>body{font:16px/1.8 system-ui,"Microsoft YaHei",sans-serif;background:#f3f6f5;color:#20372c;margin:0}main{max-width:1040px;margin:28px auto;padding:32px;background:white}h1{font-size:27px}h2{font-size:21px;margin-top:28px}pre{background:#edf4ef;padding:18px;white-space:pre-wrap}table{border-collapse:collapse;width:100%}th,td{border:1px solid #c6d4cd;padding:10px;text-align:left}a{color:#246a50}.note{border-left:4px solid #368569;padding:14px;background:#f1f7f3}@media(max-width:700px){main{margin:0;padding:18px}}</style>
+<main><p>2026年12月3日 · 本页自包含，可直接双击阅读</p><h1>求解器4：每一步依赖前一步的结果</h1>
+<div class="note">在另一对话的规则修复和缓存优化完成后实施。递归单位是一个完整公告组；同时公告组未收齐时不产生新结果。继续使用既有正向规则模型、约束传播和原生历史解释器。</div>
+<h2>实际执行流程</h2><pre>S₀ = 制作约束、规则版本、公开名单、计算假设
+Sₙ = solveStep(Sₙ₋₁, 第 n 个完整公告组)
+
+前一步联合状态与未完成历史分支
+  → 读入本组新增公告
+  → 在原约束存储上收紧候选及关联
+  → 保存本步执行因子的输入、输出及来源
+  → 建立引用前一步结论的 step 证明节点
+  → 发布本步联合关系；关系未变化时复用已有候选投影
+  → 将本步结果传给下一次递归调用</pre>
+<p>递归处理函数为 <a href="../../packages/engine/src/solver4/session.ts">session.ts / solveSteps</a>。每64组返回外层继续，限制 JavaScript 调用栈深度；跨分块、跨 append 的证明链不断开。隐藏历史内部的分支搜索仍采用原有显式栈，避免把历史长度变成调用栈深度。</p>
+<h2>结果依赖与失效</h2><table><tr><th>情况</th><th>处理</th></tr>
+<tr><td>相同上下文下追加公告</td><td>本步总结果直接依赖上一步 step 结论、本组原始记录和本步新增因子。历史依赖通过前驱传递，不再每步重新列举全部推导实例。</td></tr>
+<tr><td>只有联合关联收紧，单格候选不变</td><td>仍保存新关系及证明；不以候选列表是否变化决定是否求解。</td></tr>
+<tr><td>重复交付或未闭合同时公告组</td><td>不产生重复结果或半组结论。</td></tr>
+<tr><td>同一前缀 refine</td><td>沿当前结果继续；使用新的完整性证书，不覆盖前一步证书，避免新步骤使自身前驱失效。</td></tr>
+<tr><td>假设、名单或规则改变</td><td>建立新起点，按现有上下文缓存／重建机制处理。旧条件结论不会跨上下文继承；原有独立支持仍保留。</td></tr>
+</table><p><a href="../../packages/contracts/src/solver4.ts">契约中的 step</a>只是证明图的溯源节点，不是游戏规则伪操作码。游戏语义继续使用 RuleProgram / Ability / Step / ChoiceSpec / Condition / Value / Selector / Effect 及 setupRules、traits。原始记录、因子结构、历史支持均未删减。</p>
+<h2>历史预算</h2><p><a href="../../packages/engine/src/solver4/runtime.ts">runtime.ts / consumeStep</a>逐组推进局部联合状态。多组一次交付时，原生历史预算仍由整次交付共享；中间步骤保留待续算记录，明确标为 partial，末组再统一延续原生历史。预算不足保留未完成分支，不把未知当作排除，也不把局部传播稳定当作完整联合解集穷尽。</p>
+<h2>验证与交付</h2><p>正式回归覆盖前驱依赖、分块与分批一致性、同时公告组、假设撤回、规则替换及同前缀续算；沿用既有登场、有效身份变化、联合来源及强制窗口回归。具体命令、结果与性能样本见<a href="../../products/engine/solver4-recursive-20261203/validation.json">验证记录</a>。本次不修改界面交互；本页人工阅读验收待确认。</p>
+<h2>八小时随机交叉与性能对比</h2><p>正式测试使用固定源码副本，连续调度8小时。FS、BTX、MC、MZ标准及周年；随机剧本和3种随机路径策略，保留种子、真实配置、公开历史和正向回放记录。生成器范围及未覆盖项在运行报告中明确列出。</p><p>双方接收同一公开输入，串行执行并交替先后顺序。构造、追加求解、快照、细化分别记录壁钟及CPU时间；编译、启动、终点联合核验另列。候选比较只使用相同已完成检查点。相同阶段慢方至少2倍且差至少100毫秒时记录明显差异；单次差异不等同于统计显著性。超时不作为完整速度成绩。</p>
+<p>最终细化的预算单位不同，单列耗时，不冒充相同搜索工作量。原生搜索未穷尽的候选差异保留为待核验；终点真实联合候选拒绝需另行定位最早偏离。正式测试期间只记录问题，不修改求解器或规则。</p>
+<p><a href="../../products/engine/solver14-soak-20261203/report.html">八小时运行报告</a>（运行中刷新查看） · <a href="../../scripts/engine/solver14-soak.ts">长期复用的调度与报告工具</a> · <a href="../../scripts/engine/solver14-soak-worker.ts">隔离生成／求解工作进程</a></p></main></html>

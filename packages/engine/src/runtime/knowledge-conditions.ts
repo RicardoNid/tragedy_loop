@@ -1,6 +1,7 @@
 import { characterCounter } from './shared-lifecycle.js';
-import type { Observation, PlayerView } from '../../../contracts/src/game.js';
+import type { Area, Observation, PlayerView } from '../../../contracts/src/game.js';
 import type { Condition, RulePack, Value } from './model.js';
+import type { PublicRegionIndex } from './knowledge-region.js';
 
 const unknown = Symbol('unknown');
 type Scalar = string | number | boolean | null | typeof unknown;
@@ -16,12 +17,16 @@ export interface PublicContext {
   target?: string;
   bindings?: Record<string, string>;
   virtualArea?: boolean;
+  /** One native activation route, shared by every effect of that activation. */
+  effectiveArea?: Area;
   /** Multi-step/indirect sources do not share the current activation snapshot. */
   staticOnly?: boolean;
   /** A public goodwill declaration has already passed the request-time threshold or its waiver. */
   declaredGoodwill?: boolean;
   occurred?: (name: string) => boolean | undefined;
   moved?: ReadonlySet<string>;
+  /** Valid only for the retained board of one settlement window. */
+  regionIndex?: PublicRegionIndex;
 }
 export function publicValue(v: Value, c: PublicContext): Scalar {
   if (v === null || typeof v !== 'object') return v;
@@ -49,6 +54,8 @@ export function publicValue(v: Value, c: PublicContext): Scalar {
     r === '$self' ? c.owner : r.startsWith('$') ? c.bindings?.[r.slice(1)] : r;
   if ('ref' in v) return ref(v.ref) ?? unknown;
   if ('count' in v && !c.staticOnly && v.count.kind === 'alive') {
+    const regional = c.regionIndex?.count(v.count.where, c);
+    if (regional !== undefined) return regional;
     let n = 0;
     for (const actor of c.characters.values()) {
       if (actor.status !== 'alive') continue;
@@ -67,7 +74,9 @@ export function publicValue(v: Value, c: PublicContext): Scalar {
   const actor = c.characters.get(id);
   if ('field' in v && v.field === 'character') return actor?.character ?? unknown;
   if ('field' in v && v.field === 'area' && (!c.staticOnly || (c.moved && !c.moved.has(id))))
-    return id === c.owner && c.virtualArea
+    return id === c.owner && c.effectiveArea
+      ? c.effectiveArea
+      : id === c.owner && c.virtualArea
       ? unknown
       : (actor?.area ?? (id in c.boards ? id : unknown));
   if (c.staticOnly) return unknown;

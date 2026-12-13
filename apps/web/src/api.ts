@@ -1,3 +1,4 @@
+import type { ReviewProfile } from '../../../packages/contracts/src/review-profiles';
 import { withRunLog } from './review-log';
 import type { ReviewSolverInputs } from '../../../packages/contracts/src/review';
 import type {
@@ -9,6 +10,7 @@ import type {
 } from '../../../packages/contracts/src/game.js';
 import type { MastermindReviewView } from '../../../packages/contracts/src/review.js';
 import type { KnowledgeView } from '../../../packages/contracts/src/knowledge.js';
+import type { Solver4ReviewView } from '../../../packages/contracts/src/solver4-review.js';
 import type { ReviewEngineTrace } from '../../../packages/contracts/src/review';
 // UI transport only. No runtime/content import and no authoritative state.
 async function request<T>(path: string, body?: unknown): Promise<T> {
@@ -31,8 +33,7 @@ async function request<T>(path: string, body?: unknown): Promise<T> {
   return data as T;
 }
 export const api = withRunLog({
-  solution3: (id:string,through:number,details=false) => request<import('../../../packages/contracts/src/solution3').Solution3View>(`/${id}/solution3?through=${through}&details=${details?1:0}`),
-  publicOpening: (id: string) => request<PlayerView>(`/${id}/public-opening`),
+  solver4: (id: string) => request<Solver4ReviewView>(`/${id}/solver4`),
   solverInputs: (id: string) => request<ReviewSolverInputs>(`/${id}/mastermind/solver-inputs`),
   engineTrace: (id: string) => request<ReviewEngineTrace>(`/${id}/mastermind/trace`),
   turn: (id: string) =>
@@ -41,7 +42,7 @@ export const api = withRunLog({
     ),
   knowledge: (id: string) => request<KnowledgeView>(`/${id}/knowledge`),
   verifyKnowledge: (id: string) => request<KnowledgeView>(`/${id}/knowledge/verify`, {}),
-  create: (setup?: GameSetup, profile: 'FS' | 'BTX' | 'MC' | 'MZ' = 'FS') =>
+  create: (setup?: GameSetup, profile: ReviewProfile = 'FS') =>
     request<{ id: string; view: PlayerView }>('', { setup, profile }),
   view: (id: string, seat: Actor) => request<PlayerView | MastermindReviewView>(`/${id}/${seat}`),
   submit: (id: string, seat: Actor, command: Command) =>

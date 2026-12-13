@@ -36,6 +36,7 @@ interface Query {
   exhausted: boolean;
   unknown: boolean;
 }
+const unboundedEnumerationReason = '仙人的无界整数 X 尚需符号数值约束，不能截断为有限精确域。';
 const hasHermit = (opening: PlayerView) =>
   [...opening.characters, ...(opening.roster ?? [])].some((c) => c.character === '仙人');
 export function waitingForCharacters(revision: number): KnowledgeView {
@@ -69,7 +70,7 @@ export function unsupportedDomain(pack: RulePack, opening: PlayerView): string[]
   )
     reasons.push('求解需要相同规则版本的第一轮开局公开视图。');
   if (pack.anniversary && !supportsAnniversary(pack.module)) reasons.push('该模组不适用周年追加。');
-  if (hasHermit(opening)) reasons.push('仙人的无界整数 X 尚需符号数值约束，不能截断为有限精确域。');
+  if (hasHermit(opening)) reasons.push(unboundedEnumerationReason);
   if (Object.values(pack.plots).some((p) => !p.supported))
     reasons.push('当前内容包含未支持的规则。');
   return reasons.concat(incompleteContent(pack, opening));
@@ -87,6 +88,9 @@ export class LiveKnowledge {
   private displayedPairs?: { revision: number; version: number; pairs: ReturnType<typeof symbolicCandidatePairs> };
   private projectedTargets?: Target[];
   private records = new Map<string, RecordEntry>();
+  // Explicit complete hypotheses never enlarge the public enumeration domain.
+  // Their replay frontier shares only the append-only public evidence log.
+  private explicitQueries = new Map<string, HistorySearch>();
   private rejected = new Set<string>();
   private queries = new Map<string, Query>();
   private verified = new Set<string>();
@@ -115,6 +119,7 @@ export class LiveKnowledge {
   private jointUnknown = false;
   private readonly enumeratedRecords = new Set<RecordEntry>();
   private localCompound = false;
+  private readonly configurationKeys = new Set<string>();
   private explicitHistory = false;
   private trace: NonNullable<KnowledgeView['calculationTrace']> = [];
   private publicContradiction = false;
@@ -135,6 +140,8 @@ export class LiveKnowledge {
       !this.reasons.length || (this.reasons.length === 1 && hasHermit(opening))
         ? buildProfiles(pack, opening, this.stats)
         : [];
+    for (const profile of this.profiles)
+      for (const key of profile.store.domains.keys()) this.configurationKeys.add(key);
     this.openingCartesianBound = this.profiles.reduce((sum, profile) => {
       let combinations = 1n;
       for (const values of profile.store.domains.values()) combinations *= BigInt(values.size);
@@ -149,7 +156,13 @@ export class LiveKnowledge {
       culprits: columns('culprit:'),
       days: opening.incidents.map((e) => String(e.day)),
     };
-    if (this.profiles.length) this.causal = new CausalScope(pack, opening);
+    if (this.profiles.length) this.causal = new CausalScope(pack, opening, {
+      // Bind the same forward predicates used by solver4, including borrowed
+      // abilities and effective identities. Missing mandatory effects are
+      // evidence only after an explicitly completed, uninterrupted window.
+      explicitClosure: true,
+      nativeConditions: ['FS', 'BTX'].includes(pack.module),
+    });
     this.ensureQueries(initial);
   }
   /** Complete logs and incremental deliveries share the same prefix validation. */
@@ -397,7 +410,10 @@ export class LiveKnowledge {
       add({ key: 'combination', value: combinationKey(p) });
       for (const value of [p.y, ...p.x]) add({ key: 'rule', value });
       for (const [key, values] of p.store.domains)
-        for (const value of targetValues(key, values)) add({ key, value });
+        // Bound native expressions and window choices constrain a setup, but
+        // are not setup fields that HistorySearch can witness independently.
+        if (this.configurationKeys.has(key))
+          for (const value of targetValues(key, values)) add({ key, value });
     }
     this.projectedTargets = [...targets.values()];
     return this.projectedTargets;
@@ -628,21 +644,59 @@ export class LiveKnowledge {
   }
   /** Explicit single-configuration query; no implicit count or global traversal. */
   get historyBranchCount() { return this.expansions; }
+  /** Read-only bridge for the offline decision host. Each iterator proposes
+   * complete setups from one active constraint profile, never proof or odds.
+   * Only reorder values in isolated stores, never in the live solver. */
+  proposedConfigurations(random: () => number) {
+    return this.profiles.filter(p => p.active).map(p => {
+      const store = p.store.clone({checks: 0, removed: 0, branches: 0});
+      for (const [key, domain] of store.domains) {
+        if (domain.size < 2) continue;
+        const values = [...domain];
+        for (let i = values.length - 1; i > 0; i--) {
+          const j = Math.floor(random() * (i + 1));
+          [values[i], values[j]] = [values[j]!, values[i]!];
+        }
+        store.domains.set(key, new Set(values));
+      }
+      return configurations(this.pack, this.opening, [{ ...p, store }]);
+    });
+  }
+  /** A detached, hypothetical branch. Only a retained query can provide it.
+   * The caller must still check the actor, legal menu and visible projection. */
+  copyConfigurationWitness(setup: GameSetup) {
+    const search = !this.opening.roster || hasHermit(this.opening)
+      ? this.explicitQueries.get(canonical(setup))
+      : this.records.get(this.key(setup))?.search;
+    if (this.pendingReports.length) return;
+    return search?.copyMatchedState();
+  }
   queryConfiguration(setup: GameSetup, retainSearch = true): 'possible' | 'excluded' | 'unknown' {
-    if (this.publicContradiction) return 'excluded';
-    if (this.reasons.length) return 'unknown';
     const diagnostics = validateSetup(this.pack, setup);
     if (hasUnsupportedDiagnostic(diagnostics)) return 'unknown';
+    if (diagnostics.length) return 'excluded';
+    const independent = !this.opening.roster || hasHermit(this.opening);
+    // A fully supplied numeric hypothesis requires no unbounded enumeration.
+    // Keep all genuine unsupported-content/opening reasons, including an
+    // unreliable hermit opening for which this hypothesis supplies no value.
+    const suppliedParameters = [...this.opening.characters, ...(this.opening.roster ?? [])]
+      .filter(c => c.character === '仙人').every(c => setup.characters.some(candidate =>
+        candidate.id === c.id && candidate.character === c.character &&
+        Number.isSafeInteger(candidate.x) && candidate.x! >= 0));
+    if (this.reasons.some(reason => reason !== unboundedEnumerationReason || !suppliedParameters)) return 'unknown';
+    if (this.opening.publicSpecialRules?.some(text => text.trim()) || setup.publicSpecialRules?.some(text => text.trim()))
+      return 'unknown';
+    if (!independent && this.publicContradiction) return 'excluded';
     if (
-      diagnostics.length ||
       setup.days !== this.opening.days ||
       setup.loops !== this.opening.loops ||
       setup.captain !== this.opening.captain ||
       canonical(setup.incidents.map((e) => ({ day: e.day, name: e.publicName ?? e.name }))) !==
         canonical(this.opening.incidents) ||
-      !this.admissible(setup)
+      (!independent && !this.admissible(setup))
     )
       return 'excluded';
+    if (independent) return this.queryExplicitHistory(setup, retainSearch);
     if (this.rejected.has(this.key(setup))) return 'excluded';
     const record = this.record(setup);
     for (
@@ -656,6 +710,29 @@ export class LiveKnowledge {
       this.stepRecord(record);
     const answer=record.search.result;
     if (!retainSearch && !this.enumeratedRecords.has(record)) this.records.delete(this.key(setup));
+    return answer;
+  }
+  private queryExplicitHistory(setup: GameSetup, retainSearch: boolean): 'possible' | 'excluded' | 'unknown' {
+    // Preserve every configured field: for example discussion permissions can
+    // affect later history and must not alias the general-domain cache key.
+    const key = canonical(setup);
+    let search = this.explicitQueries.get(key);
+    if (!search) {
+      search = new HistorySearch(this.pack, setup, this.evidence, this.opening);
+      if (retainSearch) this.explicitQueries.set(key, search);
+    }
+    for (let steps = 0; steps < this.searchBudget && search.result === 'unknown' &&
+        !search.blocked && search.nodes <= 4000; steps++) {
+      const before = search.expansions, compared = search.compared;
+      search.step();
+      this.expansions += search.expansions - before;
+      this.historyComparisons += search.compared - compared;
+    }
+    const answer = search.result;
+    if (!retainSearch) this.explicitQueries.delete(key);
+    // Do not mark public marginals, prune profiles or populate their rejected
+    // cache from a private complete hypothesis. A later append rechecks this
+    // frontier against EvidenceLog.version through HistorySearch.sync().
     return answer;
   }
   snapshot(): KnowledgeView {

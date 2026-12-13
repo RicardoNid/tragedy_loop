@@ -11,10 +11,44 @@ import {
   type RulePack,
 } from './model.js';
 import { bind, immortal, ref, select, test, value, recompute } from './expressions.js';
+import { projectRelatedState,counterAmountValue,pickStateFields,sameStateStorage } from './state-copy.js';
 
 export interface Intent {
   effect: Effect;
   env: Environment;
+}
+export const settledCounterAmount=(before:number,delta:number,board=false)=>
+  board?Math.min(3,Math.max(0,before+delta)):Math.max(0,before+delta);
+
+/** Exact public footprint for a fully bound numeric-counter batch. This is a
+ * preflight only: silent batches and all other semantics still execute normally. */
+export function previewCounterPublications(pack:RulePack,state:EngineState,input:Intent[]):Observation[]|undefined {
+  const intents=flatten(pack,state,input);
+  if(!intents.length||intents.some(({effect})=>effect.op!=='counter'||typeof effect.amount!=='number'||
+    !Number.isSafeInteger(effect.amount)))return undefined;
+  const deltas=new Map<string,Partial<Record<Counter,number>>>();
+  for(const {effect,env}of intents){
+    if(effect.op!=='counter')return undefined;
+    const counter=effect.counter==='$counter'?env.counter as Counter:effect.counter;
+    if(!COUNTERS.includes(counter))return undefined;
+    const id=ref(effect.target,env),changes=deltas.get(id)??{};
+    changes[counter]=(changes[counter]??0)+Number(effect.amount);deltas.set(id,changes);
+  }
+  const result:Observation[]=[];
+  const emit=(type:Observation['type'],data:Observation['data'])=>result.push({sequence:0,loop:state.loop,day:state.day,phase:state.phase,type,data});
+  for(const [id,changes]of deltas){
+    if(BOARDS.includes(id as Board)){
+      const amount=settledCounterAmount(state.boards[id as Board],changes.intrigue??0,true);
+      if(amount!==state.boards[id as Board])emit('board',{board:id,intrigue:amount});
+    }else{
+      const c=state.characters[id];if(!c)continue;
+      const counters={...c.counters};let changed=false;
+      for(const counter of COUNTERS){counters[counter]=settledCounterAmount(c.counters[counter],changes[counter]??0);
+        if(counters[counter]!==c.counters[counter])changed=true;}
+      if(changed)emit('character',{character:id,area:c.area,status:c.status,counters});
+    }
+  }
+  return result;
 }
 export interface Settlement {
   died: string[];
@@ -46,14 +80,19 @@ export function publishChanges(before: EngineState, after: EngineState): void {
   for (const board of BOARDS)
     if (before.boards[board] !== after.boards[board])
       announce(after, 'board', { board, intrigue: after.boards[board] });
-  for (const id of orderedCharacterIds(after)) {
+  const changed = Object.keys(after.characters).filter(id => {
+    const old = before.characters[id], current = after.characters[id]!;
+    if (old && sameStateStorage(pickStateFields(old, ['area', 'status', 'counters']),
+        pickStateFields(current, ['area', 'status', 'counters']))) return false;
+    return projectRelatedState(after,{before,after},'public-change:'+id,({before,after})=>{
+      const old=before.characters[id],c=after.characters[id]!;
+      return !old || JSON.stringify([old.area,old.status,old.counters])!==JSON.stringify([c.area,c.status,c.counters]);
+    });
+  });
+  // The roster orders actual publications only. A single changed character
+  // cannot reveal or require a choice of unrelated, not-yet-arrived characters.
+  for (const id of orderedCharacterIds(after, changed)) {
     const c = after.characters[id]!;
-    const old = before.characters[c.id];
-    if (
-      !old ||
-      JSON.stringify([old.area, old.status, old.counters]) !==
-        JSON.stringify([c.area, c.status, c.counters])
-    )
       announce(after, 'character', {
         character: c.id,
         area: c.area,
@@ -77,10 +116,14 @@ export function publishChanges(before: EngineState, after: EngineState): void {
   }
 }
 // The scenario roster is stable across snapshot formats and map insertion orders.
-function orderedCharacterIds(state: EngineState): string[] {
-  const ids = new Set(state.setup.characters.map(c => c.id));
-  for (const id of Object.keys(state.characters).sort()) ids.add(id);
-  return [...ids].filter(id => Object.hasOwn(state.characters, id));
+function orderedCharacterIds(state: EngineState, changed = Object.keys(state.characters)): string[] {
+  if (changed.length < 2) return changed;
+  return projectRelatedState(state, { setup: pickStateFields(state.setup, ['characters']), changed },
+    'native-character-order', ({ setup, changed }) => {
+      const ids = new Set(setup.characters.map(c => c.id));
+      for (const id of [...changed].sort()) ids.add(id);
+      return [...ids].filter(id => changed.includes(id));
+    });
 }
 export function grantCard(
   state: EngineState,
@@ -110,14 +153,23 @@ export function flatten(pack: RulePack, snapshot: EngineState, intents: Intent[]
           ),
         );
     } else if (effect.op === 'each') {
-      for (const id of select(pack, snapshot, effect.selector, env))
+      // Only one inner conditional can filter the entire object's effects.
+      // Membership and its condition share the original immutable snapshot;
+      // the selected effects are still collected in their original order.
+      const conditional = effect.effects.length === 1 && effect.effects[0]?.op === 'when' ? effect.effects[0] : undefined;
+      for (const id of select(pack, snapshot, effect.selector, env, conditional?.condition)) {
+        const targetEnv = { ...env, it: id };
+        // Removing the when node must not remove its binding layer: a derived
+        // area can itself name a character, so repeated binding is not idempotent.
+        const bodyEnv = conditional ? bind(snapshot, targetEnv) : targetEnv;
         result.push(
           ...flatten(
             pack,
             snapshot,
-            effect.effects.map((effect) => ({ effect, env: { ...env, it: id } })),
+            (conditional?.effects ?? effect.effects).map((effect) => ({ effect, env: bodyEnv })),
           ),
         );
+      }
     } else result.push({ effect, env });
   }
   return result;
@@ -256,7 +308,12 @@ export function settle(
       case 'counter': {
         const counter = effect.counter === '$counter' ? (env.counter as Counter) : effect.counter;
         if (!COUNTERS.includes(counter)) throw new Error('unknown counter');
-        add(target, counter, Number(value(pack, before, effect.amount, env)));
+        add(target, counter, counterAmountValue(state,{
+          target,counter,before:before.characters[target]?.counters[counter]??NaN,state:before,
+          unitParameter:typeof effect.amount==='object'&&effect.amount!==null&&'ref' in effect.amount&&effect.amount.ref==='$x',
+          independent:intents.filter(intent=>intent.effect.op==='counter').length===1&&
+            intents.every(intent=>['counter','revive','move','remove'].includes(intent.effect.op)),
+        },()=>Number(value(pack, before, effect.amount, env))));
         break;
       }
       case 'clear':
@@ -320,7 +377,11 @@ export function settle(
         const curses = (state.curses ??= []);
         const existing = effect.id && curses.find((c) => c.id === effect.id);
         if (existing) existing.target = target;
-        else curses.push({ id: `curse-${++state.serial}`, target });
+        else {
+          let id: string;
+          do { id = `curse-${++state.serial}`; } while (curses.some(curse => curse.id === id));
+          curses.push({ id, target });
+        }
         break;
       }
       case 'place': {
@@ -487,12 +548,9 @@ export function settle(
       const delta = changes[counter] ?? 0;
       if (BOARDS.includes(id as Board)) {
         if (counter === 'intrigue')
-          state.boards[id as Board] = Math.min(3, Math.max(0, before.boards[id as Board] + delta));
+          state.boards[id as Board] = settledCounterAmount(before.boards[id as Board],delta,true);
       } else if (state.characters[id])
-        state.characters[id]!.counters[counter] = Math.max(
-          0,
-          before.characters[id]!.counters[counter] + delta,
-        );
+        state.characters[id]!.counters[counter] = settledCounterAmount(before.characters[id]!.counters[counter],delta);
     }
   for (const [id, area] of Object.entries(moves)) state.characters[id]!.area = area;
   for (const id of revivals) state.characters[id]!.status = 'alive';

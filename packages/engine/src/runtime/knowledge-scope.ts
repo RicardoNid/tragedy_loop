@@ -1,16 +1,26 @@
 import { incidentStepProjection, fixedPublicIncident, type PublicIncidentReports } from './knowledge-incident-settlement.js';
 import { projectIncidentDeaths } from './knowledge-death-settlement.js';
 import { projectDayEnd } from './knowledge-mandatory-settlement.js';
+import { abilityAreaRoutes } from './knowledge-area.js';
+import { regionalKillAbsence } from './knowledge-region-absence.js';
+import { effectInference } from './knowledge-inference.js';
+import { NativeConditionCompiler, configuredIdentityKey, effectiveIdentity, publicAbilityIdentities } from './knowledge-native-condition.js';
+import { sourceRuleId } from './source-rules.js';
+import { mandatoryFailureAbsence } from './knowledge-obligations.js';
 import { routesObservation } from './knowledge-routes.js';
 import { lifecycle, characterCounter } from './shared-lifecycle.js';
 import type { Observation, PlayerView } from '../../../contracts/src/game.js';
+import type { Solver4SourceTrace } from '../../../contracts/src/solver4.js';
 import type { KnowledgeView } from '../../../contracts/src/knowledge.js';
 import type { CandidateClause, CandidateLiteral } from '../../../contracts/src/candidate-relations.js';
 import { partnerPairs } from './knowledge-traits.js';
 import { BOARDS, COUNTERS, type RulePack } from './model.js';
 import { roleImmortal, roleRefusal, boardVictims, goodwillCounter, incidentExGain, incidentThresholdMet } from './expressions.js';
-import { baseIdentity, possibleForms, shownIdentity, type Profile } from './knowledge-domain.js';
+import { baseIdentity, possibleForms, shownIdentity, publicCardStates, type Profile } from './knowledge-domain.js';
 import { relation } from './knowledge-constraints.js';
+import { immutableData } from './immutable-data.js';
+import { PublicRegionIndex } from './knowledge-region.js';
+import { IncidentSuppression } from './knowledge-incident-areas.js';
 
 import { PairExecution, type PairMode } from './knowledge-pair.js';
 import { groupVictims, quietTargets } from './knowledge-quiet.js';
@@ -18,7 +28,7 @@ import { hasVirtualArea, traits, intrinsicCauses } from './knowledge-traits.js';
 import { CardReports } from './knowledge-cards.js';
 import { firstGoodwillReports, matchesGoodwillReport } from './knowledge-goodwill.js';
 import { cardBypassRoles, goodwillMovePlot, mastermindCardImmune, multipleBlocksApply } from './card-settlement.js';
-import { PruningCatalog, eligibleSource, indexOwners, requiresGoodwillDeclaration } from './knowledge-pruning.js';
+import { PruningCatalog, eligibleSource, rejectedCondition, gateLabels, indexOwners, requiresGoodwillDeclaration } from './knowledge-pruning.js';
 import { directDeathEffect, type EffectSource, type VisibleChange } from './knowledge-effects.js';
 import { publicCondition, publicNumber, type PublicContext } from './knowledge-conditions.js';
 import { CauseNetwork, counterCauses, type Cause, type CauseRecord } from './knowledge-causes.js';
@@ -60,6 +70,45 @@ export class CausalScope {
   // These packs have additional engine lifecycle sources outside ordinary ability steps.
   private readonly extended: boolean;
   private networks = new Map<string, CauseNetwork>();
+  private rejectedSources: Solver4SourceTrace[] = [];
+  /** Live projection of the source network, so domain/resource changes retract
+   * an old alternative without losing its provenance or original observation. */
+  sourceTrace(): Solver4SourceTrace[] {
+    const rows = this.rejectedSources.slice();
+    for (const [profile, network] of this.networks) {
+      const p = this.knownProfiles.get(profile)!;
+      const probes = new Map<string, boolean>();
+      for (const record of network.byObservation.values()) for (const cause of record.alternatives) {
+        const sourceRules = cause.sourceRules ?? cause.inference?.source.sourceRules ?? [];
+        const guards = cause.requires.every(g => p.store.domains.get(g.key)?.has(g.value));
+        const resource = cause.resources.every(r => r.limit === 'unbounded' || r.limit >= 1);
+        let joint = !network.excludedCauses.has(cause);
+        if (p.active && guards && resource && joint && cause.requires.length > 1) {
+          const selected = new Map<string, string>();
+          for (const g of cause.requires) {
+            if (selected.has(g.key) && selected.get(g.key) !== g.value) joint = false;
+            selected.set(g.key, g.value);
+          }
+          const signature = JSON.stringify([...selected].sort(([a], [b]) => a.localeCompare(b)));
+          if (joint) {
+            if (!probes.has(signature)) probes.set(signature, !!p.store.probe(selected));
+            joint = probes.get(signature)!;
+          }
+        }
+        const excluded = !p.active || !guards || !resource || !joint;
+        rows.push({
+          observation: record.observation, field: String(record.key ?? record.observation), profile,
+          sourceRules, owner: cause.binding?.owner ?? cause.owner,
+          status: excluded ? 'excluded' : network.uncertain || cause.notes.length || !sourceRules.length ? 'unresolved' : 'possible',
+          reason: !p.active ? '该联合规则分支已与证据矛盾。' : !guards ? '来源所需身份／条件已从候选域排除。' :
+            !resource ? '来源可用次数不足。' : !joint ? '无法与其他记录的来源、选择和次数共同成立。' :
+            network.uncertain ? '来源联合搜索未完成，保留待定。' : cause.notes.join(' ') || '与当前证据相容，尚不表示唯一真实来源。',
+          requires: cause.requires,
+        });
+      }
+    }
+    return structuredClone(rows);
+  }
   private simultaneous?: FieldBatch;
   beginSimultaneous() {
     this.simultaneous = { records: new Map(), projections: [] };
@@ -115,6 +164,7 @@ export class CausalScope {
   private initialAreas: Map<string, string>;
   private resetTargets = new Set<string>();
   private quietDayEnd = false;
+  private failureLoops = new Set<number>();
   private deathsInWindow = new Set<string>();
   readonly impliedIdentities: NonNullable<KnowledgeView['impliedIdentities']> = {};
   private cityQualifiedAtDeath = new Set<string>();
@@ -141,6 +191,8 @@ export class CausalScope {
   private counterWork = { branches: 0 };
   private fixedIncidentReports = new Map<string, number>();
   private priorFriends = new Set<string>();
+  private disclosedFriends = new Map<string, number>();
+  private settledFriendGoodwill = new Set<string>();
   private window?: { loop: number; next: number; missing: Set<string>; cats: Set<string> };
   private publicRelations: NonNullable<KnowledgeView['relations']> = [];
   private days: number;
@@ -158,6 +210,7 @@ export class CausalScope {
   constructor(
     private pack: RulePack,
     private readonly opening: PlayerView,
+    private readonly proofOptions: { explicitClosure?: boolean; nativeConditions?: boolean; traceSources?: boolean } = {},
   ) {
     const interrupt = (a: { mandatory?: boolean; timing: string }) => a.mandatory && a.timing === 'incident';
     this.hasIncidentInterrupt = pack.moduleAbilities.some(({ability}) => interrupt(ability)) ||
@@ -173,17 +226,17 @@ export class CausalScope {
     this.days = opening.days;
     this.loops = opening.loops;
     this.publicEx = opening.ex ?? 0;
-    this.characters = new Map(opening.characters.map((c) => [c.id, structuredClone(c)]));
+    this.characters = new Map(publicCardStates(pack, opening)
+      .map((c) => [c.id, structuredClone(c)]));
     this.boards = { ...opening.boards };
     this.cardReports = new CardReports(this.characters, this.boards, pack);
     this.initialAreas = new Map(opening.characters.map((c) => [c.id, c.area]));
     this.eventSchedule = opening.incidents;
     this.scheduledDays = new Set(opening.incidents.map((i) => i.day));
     this.roster = [...(opening.roster ?? opening.characters)];
-    // setup creates a replacement outside the initial identity and culprit tables.
-    const temporary = this.roster.find((c) => c.character === '临时工');
-    if (temporary && !this.roster.some((c) => c.character === '临时工？'))
-      this.roster.push({ id: temporary.id + '_replacement', character: '临时工？' });
+    // Native construction adds card instances, not additional configuration slots.
+    for (const card of this.characters.values()) if (!this.roster.some(c => c.id === card.id))
+      this.roster.push({ id: card.id, character: card.character });
     this.catalog = new PruningCatalog(pack, opening, this.roster);
   }
   private summary(o: Observation, kind: Scope['kind']): Scope {
@@ -201,6 +254,11 @@ export class CausalScope {
       conservative: [],
       deferred: false,
     };
+  }
+  private proofWindowClosed(o: Observation, phase: Observation['phase'], loop: number, day: number) {
+    return !this.proofOptions.explicitClosure || !!(o.completion && !o.completion.interrupted &&
+      o.completion.scope === 'window' && o.completion.phase === phase &&
+      o.completion.loop === loop && o.completion.day === day);
   }
   private context(
     o: Observation,
@@ -253,18 +311,37 @@ export class CausalScope {
     owner?: string,
     eventDay?: number,
   ) {
-    return eligibleSource(
-      source,
-      change,
-      this.context(o, source, owner, change.target),
-      {
+    const routes = this.areaRoutes(source, o, owner, change.target);
+    const rejections: (keyof typeof gateLabels)[] = [];
+    for (const route of routes) {
+      const rejection = route.conditions?.some(c => publicCondition(c, route.context) === false)
+        ? 'condition' as const : rejectedCondition(source, change, route.context, {
         phase: this.lastBoundary?.phase,
         deaths: this.deathsInWindow,
         endEntry: this.endEntry,
         occurrence: this.occurrence,
-      },
-      eventDay,
-    );
+      }, eventDay);
+      // Ordinary area first. This gate asks only whether a source can exist;
+      // the joint-cause pass below still keeps every legal area alternative.
+      if (rejection === undefined) return true;
+      rejections.push(rejection);
+    }
+    if (this.proofOptions.traceSources) this.rejectedSources.push({
+      observation: o.sequence, field: [o.sequence, change.kind, change.target, change.counter].filter(Boolean).join('/'),
+      sourceRules: source.sourceRules ?? [], owner, status: 'excluded',
+      reason: [...new Set(rejections.flatMap(g => g ? [gateLabels[g]] : []))].join('；') || '无合法的能力区域路由。',
+      gate: rejections[0], requires: [],
+    });
+    return false;
+  }
+  private areaRoutes(source: EffectSource, o: Observation, owner?: string, target?: string) {
+    const ctx = this.context(o, source, owner, target ?? '');
+    // Resolve the activation snapshot before choosing an area. A death report
+    // must not erase the area alternatives that existed before settlement.
+    if (source.entryStep && !source.detached && source.ability?.mandatory && this.endEntry &&
+        ['day-end', 'loop-end'].includes(source.timing))
+      Object.assign(ctx, this.endEntry, { staticOnly: false });
+    return abilityAreaRoutes(source, ctx, this.opening);
   }
   private resources(source: EffectSource, o: Observation, owner: string): Cause['resources'] {
     const a = source.ability;
@@ -398,6 +475,13 @@ export class CausalScope {
         return { participants, open };
       }
     } else this.nextIncidentStep = undefined;
+  }
+  inferenceRules() {
+    return [...this.networks].map(([profile, network]) => {
+      const p = this.knownProfiles.get(profile)!;
+      return { profile, when: [{key:'rule:Y', value:p.y}, ...p.x.map(value => ({key:'rule:X', value}))],
+        rules: network.inferenceRules() };
+    });
   }
   get causeBranches() {
     let branches = this.pairBranches + this.counterWork.branches;
@@ -690,7 +774,7 @@ export class CausalScope {
     const roleSources = new Map<string, Map<string, EffectSource[]>>();
     for (const [identity, sources] of indexed.identities) {
       for (const source of sources) {
-        for (const c of owners(source)) {
+        for (const c of this.proofOptions.traceSources ? this.roster : owners(source)) {
           if (!eligible(source, c.id)) continue;
           let roles = roleSources.get(c.id);
           if (!roles) roleSources.set(c.id, (roles = new Map()));
@@ -747,6 +831,7 @@ export class CausalScope {
       let unboundRepeat = false;
       let fixedReport: string | undefined;
       let fixedAlternatives = 0;
+      let nativeIndex = 0;
       const add = (
         source: EffectSource,
         category: Cause['category'],
@@ -754,16 +839,61 @@ export class CausalScope {
         owner: string,
         requires: Cause['requires'] = [],
         rule?: string,
-      ) =>
+      ) => {
+        const boundOwner = category === 'event'
+          ? requires.find(g => g.key.startsWith('culprit:'))?.value : owner;
+        for (const route of this.areaRoutes(source, o, boundOwner, change.target)) {
+          if (!route.requires.every(g => !p.store.domains.has(g.key) || p.store.values(g.key).has(g.value)) ||
+              !eligibleSource(source, change, route.context, { phase: this.lastBoundary?.phase,
+                deaths: this.deathsInWindow, endEntry: this.endEntry, occurrence: this.occurrence },
+                category === 'event' ? Number(requires.find(g => g.key.startsWith('event:'))?.key.slice(6)) : undefined)) continue;
+        let nativeGuards: Cause['requires'] = [];
+        let nativeUnresolved = false;
+        if (this.proofOptions.nativeConditions) {
+          const ctx = { ...route.context,
+            ...(source.entryStep && source.ability?.mandatory && this.endEntry &&
+              ['day-end', 'loop-end'].includes(source.timing) ? { ...this.endEntry, staticOnly: false } : {}) };
+          const compiler = new NativeConditionCompiler(p, ctx, this.opening,
+            `native:${o.sequence}:${nativeIndex++}:${owner}:${source.ability?.id ?? 'event'}`,
+            { kind: 'native-source-premises', inference: effectInference(source),
+              binding: { observation: o.sequence, owner: boundOwner, target: change.target,
+                clock: o, characters: [...ctx.characters.values()], boards: ctx.boards,
+                effectiveArea: ctx.effectiveArea, bindings: ctx.bindings, staticOnly: ctx.staticOnly },
+              areaConditions: route.conditions, areaChoices: route.choices });
+          const guards = compiler.guard(compiler.all([compiler.source(source),
+            ...(route.conditions ?? []).map(condition => compiler.condition(condition))]));
+          if (!guards) {
+            // A bound native condition is a completed exclusion, even when
+            // it rejects the final possible source in every active profile.
+            checkedExclusion = true;
+            if (this.proofOptions.traceSources) this.rejectedSources.push({
+              observation: o.sequence, field: String(key), profile: p.id,
+              sourceRules: source.sourceRules ?? [], owner: boundOwner, status: 'excluded',
+              reason: '原生条件或合法选择集合为空。', gate: 'native-condition', requires,
+            });
+            continue;
+          }
+          nativeGuards = guards;
+          nativeUnresolved = compiler.unknown.size > 0 || !!route.unresolved;
+        }
         alternatives.push({
+          sourceRules: source.sourceRules,
+          inference: effectInference(source),
+          binding: {
+            observation:o.sequence, owner:boundOwner, target:change.target, clock:{loop:o.loop,day:o.day,phase:o.phase},
+            snapshot:source.detached ? 'historical-unknown' : source.entryStep && this.endEntry ? 'activation-entry' : 'current',
+            characters:structuredClone([...(source.entryStep && this.endEntry ? this.endEntry.characters : route.context.characters).values()]),
+            boards:{...(source.entryStep && this.endEntry ? this.endEntry.boards : route.context.boards)},
+            effectiveArea:route.context.effectiveArea,
+          },
           category,
           label,
           owner,
           ability: source.ability?.id,
           rule,
-          requires,
+          requires: [...requires, ...nativeGuards, ...route.requires.filter(g => p.store.domains.has(g.key))],
           resources: this.resources(source, o, owner),
-          choices:
+          choices: [...route.choices, ...(
             source.ability && source.reports > 1 && !source.detached && source.timing === o.phase
               ? bindChoices(source, change, [
                   'ability-choice',
@@ -774,7 +904,7 @@ export class CausalScope {
                   source.ability.source,
                   source.ability.id,
                 ])
-              : undefined,
+              : undefined) ?? []],
           maxContribution:
             source.ability?.mandatory &&
             source.timing === o.phase &&
@@ -790,12 +920,14 @@ export class CausalScope {
                     ? '该能力在角色死亡时触发。'
                     : '间接来源：保留先前发动条件。',
               ]
-            : source.conditions.some(
+            : nativeUnresolved || source.conditions.some(
                   (c) => publicCondition(c, this.context(o, source, owner)) === undefined,
                 )
               ? ['部分条件未知，保留可能解释。']
               : [],
         });
+        }
+      };
       for (const rule of [p.y, ...p.x])
         for (const source of ruleSources.get(rule) ?? []) {
           relevantRules.add(rule);
@@ -809,7 +941,7 @@ export class CausalScope {
           );
         }
       for (const c of participating) {
-        if (['临时工', '临时工？'].includes(c.character)) {
+        if (!this.proofOptions.nativeConditions && ['临时工', '临时工？'].includes(c.character)) {
           relevantCharacters.add(c.id);
           alternatives.push({
             category: 'character',
@@ -843,10 +975,37 @@ export class CausalScope {
             c.id,
           );
         }
-        const key = 'identity:' + c.id,
+        const key = this.proofOptions.nativeConditions ? configuredIdentityKey(this.pack, this.opening, c.id) : 'identity:' + c.id,
           roles = roleSources.get(c.id);
         if (!roles) continue;
         for (const value of p.store.domains.get(key) ?? []) {
+          if (this.proofOptions.nativeConditions) {
+            const actor = this.characters.get(c.id);
+            if (!actor) continue;
+            for (const [identity, sources] of roles) for (const source of sources) {
+              const atEntry = source.entryStep && source.ability?.mandatory &&
+                ['day-end', 'loop-end'].includes(source.timing) ? this.endEntry?.characters.get(c.id) : undefined;
+              const current = effectiveIdentity(this.pack, p, atEntry ?? actor, value, this.publicEx);
+              const detached = source.detached && !directDeathEffect(source);
+              const ctx = this.context(o, source, c.id, change.target);
+              const ownership = { ...ctx, ...(atEntry && this.endEntry ? this.endEntry : {}) };
+              // The effect catalog supplies native ability owners first. Expand
+              // their native acquisition paths before filtering configured slots.
+              // Detached activation state is unknown; today's identity or board
+              // cannot exclude an earlier acquired ability.
+              if (!detached && !publicAbilityIdentities(ownership, p, c.id, current).includes(identity)) {
+                checkedExclusion = true;
+                continue;
+              }
+              relevantCharacters.add(c.id);
+              const ownedSource = !detached && current !== identity && current === lifecycle.borrowed.identity
+                ? { ...source, sourceRules: [...source.sourceRules ?? [], sourceRuleId('identity', current, '/lifecycle/borrowed')] }
+                : source;
+              add(ownedSource, 'character', `${c.character}（${c.id}）使用 ${identity} 的能力（当前身份：${current}）`, c.id,
+                detached ? [] : [{ key, value }]);
+            }
+            continue;
+          }
           const identity = baseIdentity(value);
           const matching = [...(roles.get(identity) ?? [])];
           if (identity === '怪杰') matching.push(...(roles.get('主谋') ?? []));
@@ -1498,17 +1657,22 @@ export class CausalScope {
       owner = 'culprit:' + day;
     for (const p of profiles) {
       if (!p.active || !p.store.domains.has(event)) continue;
+      const suppression = Object.values(this.pack.identities).some(d => d.sameAreaIncidentSuppression !== undefined &&
+        [...p.store.domains].some(([key, values]) => key.startsWith('identity:') && [...values].some(v => possibleForms(p, v).includes(d.name)))) ?
+        new IncidentSuppression(this.pack, p, this.opening, {
+          pack: this.pack, clock: o, characters: this.characters, boards: this.boards,
+          ex: this.publicEx, days: this.days, loops: this.loops,
+        }, o) : undefined;
       const allowed = new Set<string>();
       const owners = [...this.characters.values()]
         .filter((c) => c.status === 'alive')
         .map((c) => ({
           actor: c,
           roles: new Set(
-            ['临时工', '临时工？'].includes(c.character)
-              ? Object.keys(this.pack.identities)
-              : [...(p.store.domains.get('identity:' + c.id) ?? [])].flatMap((v) =>
-                  possibleForms(p, v),
-                ),
+            [...(p.store.domains.get(configuredIdentityKey(this.pack, this.opening, c.id)) ?? [])].flatMap(v =>
+              this.pack.characters[c.character]?.fixedIdentity
+                ? [effectiveIdentity(this.pack, p, c, v, this.publicEx)]
+                : possibleForms(p, v, this.publicEx)),
           ),
         }));
       const prophetAlive = owners.some((c) => c.roles.has('预言家'));
@@ -1542,14 +1706,15 @@ export class CausalScope {
               actor.status === 'alive'
             ) {
               const possibleRoles = owners.find((c) => c.actor.id === id)!.roles;
-              const nearby = owners.filter((c) => c.actor.area === actor.area);
+              const nearby = owners.filter((c) => suppression ? suppression.mayReach(c.actor.id, actor.area) : c.actor.area === actor.area);
               const forced = name === '次元转换';
               const forcePossible =
                 areaTrigger ||
                 (actor.counters.despair > 0 && nearby.some((c) => c.roles.has('监视者')));
               const suppressPossible =
                 traits(this.pack, actor.character).maySuppress ||
-                nearby.some((c) => c.actor.id !== id && c.roles.has('预言家'));
+                !!suppression?.possible(id);
+              suppression?.qualify(name, id, occurred, !!traits(this.pack, actor.character).maySuppress);
               const outcomes = [...possibleRoles].map((role) => {
                 const automatic = forced || role === '强迫症';
                 const met = incidentThresholdMet(
@@ -1590,6 +1755,7 @@ export class CausalScope {
         );
         p.active = p.store.propagate();
       }
+      p.active &&= p.store.propagate();
       if (p.active) {
         scope.events.push(...p.store.values(event));
         scope.characters.push(...p.store.values(owner));
@@ -1757,6 +1923,7 @@ export class CausalScope {
     }
     this.window = undefined;
     if (o.type !== 'boundary' || o.phase !== 'day-start') return;
+    if (!this.proofWindowClosed(o, 'loop-start', w.loop, 1)) return;
     const conflict =
       w.missing.size > 0 && profiles.some((p) => p.x.includes(lifecycle.previousFriend.plot));
     if (!w.cats.size && !conflict) return;
@@ -1796,7 +1963,7 @@ export class CausalScope {
       ],
     });
     for (const p of profiles)
-      if (w.cats.size || p.x.includes(lifecycle.previousFriend.plot)) p.active = false;
+      if (w.cats.size || p.x.includes(lifecycle.previousFriend.plot)) this.reject(o, p);
     this.version++;
     return scope;
   }
@@ -1884,13 +2051,14 @@ export class CausalScope {
     const entry = this.endEntry,
       prev = this.lastBoundary;
     if (o.type !== 'boundary' || !entry || !this.quietDayEnd || prev?.phase !== 'day-end') return;
-    const actors = [...entry.characters.values()].filter((c) => c.status === 'alive');
+    if (!this.proofWindowClosed(o, prev.phase, prev.loop, prev.day)) return;
+    const regionIndex = new PublicRegionIndex(entry.characters);
+    const actors = regionIndex.alive;
     if (
       actors.some(
         (c) =>
           ['临时工', '临时工？'].includes(c.character) ||
-          this.pack.characters[c.character]?.protects ||
-          hasVirtualArea(this.pack, c.character),
+          this.pack.characters[c.character]?.protects,
       )
     )
       return;
@@ -1902,8 +2070,11 @@ export class CausalScope {
     const outstanding = this.catalog.otherDayEndObligations;
     let unknown =
       this.catalog.scheduledDayEnd || !ordinary || actors.some((c) => c.counters.guard > 0);
+    if (this.proofOptions.explicitClosure && (unknown || outstanding)) return;
     const scopes = new Set<string>(),
       cases: NonNullable<KnowledgeView['relations']>[number]['cases'] = [];
+    // One owned snapshot per closed window; each proof keeps its own binding.
+    let proofSnapshot: Pick<PlayerView, 'characters' | 'boards'> | undefined;
     for (const { identity, ability: a, step, selector } of this.catalog.dayEndKills) {
       for (const owner of actors) {
         const ctx: PublicContext = {
@@ -1913,13 +2084,29 @@ export class CausalScope {
           pack: this.pack,
           ...entry,
           owner: owner.id,
+          regionIndex,
         };
+        if (this.pack.characters[owner.character]?.abilityArea || owner.character === 'UP主') {
+          for (const p of profiles) {
+            if (!p.active) continue;
+            const result = regionalKillAbsence(p, this.opening, ctx, identity, a, step, selector, o);
+            unknown ||= result.unresolved;
+            if (!result.compiled) continue;
+            scopes.add(owner.id);
+            result.targets.forEach(id => scopes.add(id));
+            cases.push({ when: [[p.y, ...p.x].join(' ＋ ')], alternatives: [
+              `${owner.character}（${owner.id}）若以${identity}结算，至少一种合法能力区域须满足未死亡记录。`,
+            ], limits: [], notes: [] });
+          }
+          continue;
+        }
         const enabled = publicCondition(a.condition, ctx),
           stepEnabled = publicCondition(step.condition, ctx);
         if (enabled === undefined || stepEnabled === undefined) unknown = true;
         if (enabled !== true || stepEnabled !== true) continue;
-        for (const target of actors) {
-          const selected = publicCondition(selector.where, {
+        const regionalTargets = regionIndex.select(selector.where, ctx);
+        for (const target of regionalTargets ?? actors) {
+          const selected = regionalTargets ? true : publicCondition(selector.where, {
             ...ctx,
             bindings: { it: target.id },
           });
@@ -1939,12 +2126,21 @@ export class CausalScope {
             const domain = p.store.domains.get(from);
             if (!p.active || !domain || ![...domain].some(uses) || !p.store.domains.has(to))
               continue;
+            proofSnapshot ??= immutableData({
+              characters: [...entry.characters.values()], boards: entry.boards,
+            });
             p.store.add(
               relation(
                 'missing-kill:' + o.sequence + ':' + owner.id + ':' + target.id + ':' + a.id,
                 from,
                 to,
-                (v, t) => !uses(v) || !!this.pack.identities[shownIdentity(t)]?.immortal,
+                (v, t) => !uses(v) || roleImmortal(this.pack,shownIdentity(t),target.counters),
+                {kind:'native-mandatory-absence',identity,ability:a,step,selector,
+                  binding:{owner:owner.id,target:target.id,clock:prev,snapshot:'activation-entry',
+                    ...proofSnapshot},
+                  completeness:{closure:o,quiet:true,ordinary,otherObligations:outstanding,
+                    scheduled:this.catalog.scheduledDayEnd},
+                  identityRead:'effective-at-entry',projection:'configuration-identity'},
               ),
             );
             p.active = p.store.propagate();
@@ -1987,6 +2183,24 @@ export class CausalScope {
       cases,
     });
     this.version++;
+    return scope;
+  }
+  private closedLoopEnd(o: Observation, profiles: Profile[]): Scope | undefined {
+    const prev = this.lastBoundary, entry = this.endEntry;
+    if (!this.proofOptions.nativeConditions || o.type !== 'boundary' || !prev ||
+        prev.phase !== 'loop-end' || !entry || this.failureLoops.has(prev.loop) ||
+        !this.proofWindowClosed(o, prev.phase, prev.loop, prev.day)) return;
+    for (const p of profiles) if (p.active) mandatoryFailureAbsence(p, this.opening, {
+      pack: this.pack, clock: prev, days: this.days, loops: this.loops, ex: this.publicEx,
+      ...entry, occurred: name => {
+        const slots = this.eventSchedule.filter(e => e.name === name && e.day <= prev.day);
+        const results = slots.map(e => this.occurrence.get(prev.loop + ':' + e.day));
+        return results.includes(true) ? true : results.every(v => v === false) ? false : undefined;
+      },
+    }, o);
+    const scope = this.summary(o, 'mandatory-absence');
+    scope.publicSettlement = true;
+    scope.conservative.push('完整轮回结束窗口没有败北公告；按原生强制程序保留条件、身份与初始地点的联合约束。');
     return scope;
   }
   private bypass(
@@ -2117,8 +2331,8 @@ export class CausalScope {
     for (const p of profiles) {
       const day = 'enterDay:' + id,
         area = 'area:' + id;
-      if (p.store.domains.has(day)) p.store.narrow(day, [String(o.day)]);
-      if (p.store.domains.has(area)) p.store.narrow(area, [String(o.data.area)]);
+      if (p.store.domains.has(day)) this.restrict(o, p, day, [String(o.day)]);
+      if (p.store.domains.has(area)) this.restrict(o, p, area, [String(o.data.area)]);
       p.active = p.store.propagate();
     }
     return this.publicFact(
@@ -2172,10 +2386,10 @@ export class CausalScope {
         return;
       for (const p of profiles) {
         const areaKey = 'area:' + id;
-        if (p.store.domains.has(areaKey)) p.store.narrow(areaKey, [String(o.data.area)]);
+        if (p.store.domains.has(areaKey)) this.restrict(o, p, areaKey, [String(o.data.area)]);
         const date = 'enterLoop:' + id;
         if (actor.character === '神灵' && p.store.domains.has(date))
-          p.store.narrow(
+          this.restrict(o, p,
             date,
             [...p.store.values(date)].filter(
               (v) => Number(v) <= o.loop === (o.data.status === 'alive'),
@@ -2224,7 +2438,7 @@ export class CausalScope {
     );
     if (!ability) return;
     if (ability.cannotRefuse) {
-      for (const p of profiles) p.active = false;
+      for (const p of profiles) this.reject(o, p);
       return this.publicFact(
         o,
         actor.character + '的能力明确不可拒绝，与拒绝报告冲突。',
@@ -2239,7 +2453,7 @@ export class CausalScope {
       if (!p.active) continue;
       const domain = p.store.domains.get(key);
       if (!domain) continue;
-      p.store.narrow(
+      this.restrict(o, p,
         key,
         [...domain].filter((v) => {
           if (this.extended) return possibleForms(p,v).some(role => roleRefusal(this.pack,p.x,role,actor.counters) !== 'none');
@@ -2342,6 +2556,42 @@ export class CausalScope {
       return;
     const incident = this.publicIncidentObservation(o, changes);
     if (incident) return incident;
+    // A previously disclosed FS friend has a fixed lifecycle placement. Keep
+    // the observation/state update and native replay, but do not reconstruct
+    // identity/source constraints that the disclosure has already established.
+    if (this.proofOptions.traceSources && this.proofOptions.nativeConditions &&
+        this.pack.module === 'FS' && o.phase === 'loop-start' && changes.length === 1) {
+      const change = changes[0]!;
+      const actor = this.characters.get(change.target);
+      const disclosedLoop = this.disclosedFriends.get(change.target);
+      const token = `${o.loop}:${change.target}`;
+      const activeProfiles = profiles.filter(p => p.active);
+      if (actor?.status === 'alive' && o.data.status === 'alive' &&
+          disclosedLoop !== undefined && disclosedLoop < o.loop &&
+          !this.settledFriendGoodwill.has(token) &&
+          change.kind === 'counter' && change.counter === 'goodwill' &&
+          change.before !== undefined && change.after === change.before + lifecycle.revealedFriend.goodwill &&
+          activeProfiles.length && activeProfiles.every(p => {
+            const values = p.store.domains.get('identity:' + actor.id);
+            return values?.size === 1 && [...values].every(v => v === lifecycle.revealedFriend.identity);
+          }) &&
+          // The scholar has an implicit loop-start counter choice outside the
+          // ordinary effect catalog. Conservative fallback also covers future
+          // ordinary or delayed additions/removals compiled into that catalog.
+          !this.roster.some(c => c.character === lifecycle.startCounter.owner ||
+            ['临时工', '临时工？'].includes(c.character)) &&
+          [1, -1].every(sign => Object.values(this.catalog.forChange('loop-start',
+            { kind: 'counter', target: actor.id, counter: 'goodwill', sign }))
+            .every(sources => sources.size === 0))) {
+        this.settledFriendGoodwill.add(token);
+        const fixed = this.summary(o, 'visible-effect');
+        fixed.target = actor.id;
+        fixed.characters = [actor.id];
+        fixed.alternatives = [`第${disclosedLoop}轮已公开的亲友（${actor.id}）在第${o.loop}轮开始固定获得1友好`];
+        fixed.locallyExplained = fixed.publicSettlement = true;
+        return fixed;
+      }
+    }
     if (routesObservation('declaredEffect', o) && this.nestedDeclaration) {
       const scope = this.summary(o, 'visible-effect');
       scope.needsHistory = true;
@@ -2497,7 +2747,50 @@ export class CausalScope {
     for (const key of keys)
       this.completedGoodwill.set(key, (this.completedGoodwill.get(key) ?? 0) + 1);
   }
+  /** Native semantic checks lower to bound candidate tables; the table, not
+   * narrow(), commits the deduction and the proof journal at the same time. */
+  private restrict(o:Observation, p:Profile, key:string, allowed:Iterable<string>) {
+    const values=[...allowed], before=p.store.values(key).size;
+    p.store.apply(`public-filter:${o.sequence}:${key}:${p.store.constraints.length}`,
+      {kind:'table',keys:[key],rows:[{[key]:values}]}, this.deductionBinding(o));
+    return p.store.values(key).size!==before;
+  }
+  private reject(o:Observation,p:Profile) {
+    p.store.apply(`public-conflict:${o.sequence}`,{kind:'table',keys:[],rows:[]},this.deductionBinding(o));
+    p.active=false;
+  }
+  private deductionBinding(o:Observation) {
+    return {record:structuredClone(o),ruleDigest:this.pack.digest,
+      snapshot:{characters:structuredClone([...this.characters.values()]),boards:{...this.boards}},
+      closure:o.completion??null};
+  }
   consume(o: Observation, profiles: Profile[], pendingWrites?: (() => void)[]): Scope | undefined {
+    if (o.type === 'identity' && typeof o.data.character === 'string') {
+      if (o.data.identity === lifecycle.revealedFriend.identity)
+        this.disclosedFriends.set(o.data.character, this.disclosedFriends.get(o.data.character) ?? o.loop);
+      else if (typeof o.data.identity === 'string') this.disclosedFriends.delete(o.data.character);
+    }
+    if (o.type === 'failure') this.failureLoops.add(o.loop);
+    if (this.proofOptions.nativeConditions && o.type === 'identity') {
+      const ctx: PublicContext = { pack: this.pack, clock: o, days: this.days, loops: this.loops,
+        characters: this.characters, boards: this.boards, ex: this.publicEx };
+      for (const p of profiles) if (p.active) {
+        const compiler = new NativeConditionCompiler(p, ctx, this.opening, `identity-disclosure:${o.sequence}`,
+          { kind: 'native-effective-identity-disclosure', record: o, snapshot: this.deductionBinding(o) });
+        if (typeof o.data.character === 'string' && typeof o.data.identity === 'string' &&
+            this.characters.has(o.data.character))
+          compiler.require(compiler.condition({ cmp: 'eq',
+            left: { field: 'identity', target: o.data.character }, right: o.data.identity }));
+        if (typeof o.data.sameIdentityAs === 'string' && Array.isArray(o.data.characters)) {
+          const target = o.data.sameIdentityAs;
+          for (const actor of this.characters.values()) if (actor.id !== target && actor.status === 'alive')
+            compiler.require(compiler.condition({ cmp: 'eq',
+              left: { field: 'identity', target: target }, right: { field: 'identity', target: actor.id } }),
+              o.data.characters.includes(actor.id));
+        }
+        p.active &&= p.store.propagate();
+      }
+    }
     // All members read the entry board. Publish their changes before the next settlement.
     const write = (apply: () => void) => {
       if (pendingWrites) pendingWrites.push(apply);
@@ -2540,7 +2833,7 @@ export class CausalScope {
           if (this.extended) {
             const allowed = [...domain].filter(v => possibleForms(p,v).some(role =>
               roleRefusal(this.pack,p.x,role,actor.counters) !== 'mandatory'));
-            if (allowed.length < domain.size && p.store.narrow(key, allowed)) {
+            if (allowed.length < domain.size && this.restrict(o, p, key, allowed)) {
               constrainedCharacters.add(actor.id);
               p.active = p.store.propagate();
             }
@@ -2551,7 +2844,7 @@ export class CausalScope {
             ![...domain].some((v) => this.pack.identities[shownIdentity(v)]?.ignore === 'mandatory')
           )
             continue;
-          p.store.narrow(
+          this.restrict(o, p,
             key,
             [...domain].filter(
               (v) =>
@@ -2634,7 +2927,7 @@ export class CausalScope {
           (ability.loopLimit !== undefined &&
             (this.completedGoodwill.get(loopUse) ?? 0) >= ability.loopLimit)
         ) {
-          for (const p of profiles) p.active = false;
+          for (const p of profiles) this.reject(o, p);
           return this.publicFact(
             o,
             '已公开完成的友好能力达到使用上限',
@@ -2644,7 +2937,7 @@ export class CausalScope {
           );
         }
         if (characterCounter(actor.counters,goodwillCounter(this.pack.module,this.publicEx,'protagonist',ability.id)) < ability.threshold) {
-          for (const p of profiles) p.active = false;
+          for (const p of profiles) this.reject(o, p);
           return this.publicFact(
             o,
             actor.character + (goodwillCounter(this.pack.module,this.publicEx,'protagonist',ability.id) === 'paranoia' ? '独立请求的有效不安低于门槛' : '独立请求的有效友好低于门槛'),
@@ -2673,12 +2966,14 @@ export class CausalScope {
       } else if (this.pairWindow) this.pairWindow.settledQuietly = true;
       this.publicIncident = undefined;
     }
-    const closed = !this.extended && routesObservation('end', o) ? this.closedDayEnd(o, profiles) : undefined;
+    const closed = this.closedLoopEnd(o, profiles) ??
+      (!this.extended && routesObservation('end', o) ? this.closedDayEnd(o, profiles) : undefined);
     let pairClosed: Scope | undefined;
     if (!this.extended && routesObservation('pairClose', o) && this.pairWindow) {
       const { day, loop, reports } = this.pairWindow;
       if (
         !this.pairWindow.settledQuietly &&
+        this.proofWindowClosed(o, 'incident', loop, day) &&
         o.phase === 'captain-change' &&
         o.loop === loop &&
         o.day === day
@@ -2715,7 +3010,7 @@ export class CausalScope {
           }
           used.add(tracker.name);
           const result = { needsHistory: false };
-          const changed = p.store.narrow(ck, [
+          const changed = this.restrict(o, p, ck, [
             ...this.pairCulprits(tracker, [...p.store.values(ck)], result, o.sequence),
             ...[...p.store.values(ck)].filter(
               (id) =>
@@ -2758,7 +3053,7 @@ export class CausalScope {
             const domain = p.store.domains.get(from);
             if (!ordinary(dead) || !domain) continue;
             if (
-              p.store.narrow(
+              this.restrict(o, p,
                 from,
                 [...domain].filter((v) => !this.catalog.failureRoles.includes(shownIdentity(v))),
               )
@@ -2847,6 +3142,7 @@ export class CausalScope {
       this.lastBoundary?.phase === 'protagonist-abilities' &&
       this.lastBoundary.loop === o.loop &&
       this.lastBoundary.day === o.day &&
+      this.proofWindowClosed(o, 'protagonist-abilities', o.loop, o.day) &&
       this.deathsInWindow.size && !this.extended
     ) {
       const pairs = partnerPairs(this.pack);
@@ -2857,7 +3153,7 @@ export class CausalScope {
           const domain = p.store.domains.get(key);
           if (!p.active || !domain) continue;
           if (
-            p.store.narrow(
+            this.restrict(o, p,
               key,
               [...domain].filter((v) => !this.catalog.failureRoles.includes(shownIdentity(v))),
             )
@@ -2894,6 +3190,17 @@ export class CausalScope {
     if (o.phase === 'day-end' && o.type !== 'boundary' && !['own-choice', 'cards'].includes(o.type))
       this.quietDayEnd = false;
     const hadDeaths = this.deathsInWindow.size > 0;
+    // A missing death reaction is evidence only after its complete, uninterrupted
+    // window closes. Compile the same native mandatory body used for occurrence.
+    if (o.type === 'boundary' && this.proofOptions.nativeConditions && hadDeaths &&
+        this.lastBoundary && this.proofWindowClosed(o, this.lastBoundary.phase,
+          this.lastBoundary.loop, this.lastBoundary.day) &&
+        !this.failureLoops.has(this.lastBoundary.loop)) {
+      for (const p of profiles) if (p.active) mandatoryFailureAbsence(p, this.opening, {
+        pack: this.pack, clock: { ...o, ...this.lastBoundary }, days: this.days, loops: this.loops,
+        characters: this.characters, boards: this.boards, ex: this.publicEx,
+      }, o, { timing: 'death', owners: this.deathsInWindow });
+    }
     if (o.type === 'boundary') {
       this.quietDayEnd = o.phase === 'day-end';
       this.deathsInWindow.clear();
@@ -2920,7 +3227,7 @@ export class CausalScope {
           const key = 'identity:' + card.id;
           for (const p of profiles) {
             const slots = p.store.domains.get(key);
-            if (p.active && slots && p.store.narrow(key,[...slots].filter(v =>
+            if (p.active && slots && this.restrict(o, p, key,[...slots].filter(v =>
               possibleForms(p,v).some(role => !mastermindCardImmune(role))))) {
               p.active = p.store.propagate();
               targeted ??= this.summary(o,'visible-effect');
@@ -2984,7 +3291,8 @@ export class CausalScope {
       scope.publicSettlement=true;
       scope.alternatives=['已记录当前友好能力后续步骤的公开选择'];
     }
-    if (closedCards?.missing.length && ['FS', 'BTX'].includes(this.pack.module)) {
+    if (closedCards?.missing.length && ['FS', 'BTX'].includes(this.pack.module) &&
+        this.proofWindowClosed(o, 'card-resolution', o.loop, o.day)) {
       const excluded: string[] = [];
       for (const id of closedCards.missing) {
         const key = 'identity:' + id;
@@ -3017,7 +3325,7 @@ export class CausalScope {
             ![...domain].some((v) => travelers.includes(shownIdentity(v)))
           )
             continue;
-          p.store.narrow(
+          this.restrict(o, p,
             key,
             [...domain].filter((v) => !travelers.includes(shownIdentity(v))),
           );
@@ -3323,7 +3631,7 @@ export class CausalScope {
                 p.active &&
                 [...domain].some((v) => this.pack.identities[shownIdentity(v)]?.immortal)
               ) {
-                p.store.narrow(
+                this.restrict(o, p,
                   key,
                   [...domain].filter((v) => possibleForms(p,v).some(role => !roleImmortal(this.pack,role,old.counters))),
                 );

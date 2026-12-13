@@ -3,7 +3,7 @@ import type { PlayerView } from '../../../packages/contracts/src/game.js';
 import type { KnowledgeView } from '../../../packages/contracts/src/knowledge.js';
 import { api } from './api';
 import { SolverTables } from './SolverTables';
-import { relationDomains, SolverRelations } from './SolverRelations';
+import { SolverRelations } from './SolverRelations';
 
 const statuses = {
   waiting: '等待首批角色登场',
@@ -154,17 +154,7 @@ export function Knowledge({
                   : result.candidateRelations
               }
               roster={roster}
-              domains={relationDomains(
-                result.rules,
-                result.identities,
-                result.realIncidents ?? {},
-                result.culprits,
-              )}
-              fixedRules={result.rules.filter(
-                (r) =>
-                  result.ruleCombinations?.length &&
-                  result.ruleCombinations.every((p) => p.y === r || p.x.includes(r)),
-              )}
+              through={result.evidenceThrough}
             />
             {!!Object.keys(result.parameters ?? {}).length && (
               <details>

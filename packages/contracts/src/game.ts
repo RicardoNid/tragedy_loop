@@ -128,6 +128,9 @@ export interface Observation {
   simultaneousGroup?: number;
   /** Number of reports visible to this observer in that settlement. */
   simultaneousSize?: number;
+  /** Explicit closure of an observable rules window. Delivery size alone has no
+   * such meaning. Interrupted windows cannot prove missing mandatory results. */
+  completion?: { scope: 'window'; loop: number; day: number; phase: Phase; interrupted: boolean };
   loop: number;
   day: number;
   phase: Phase;
@@ -233,7 +236,7 @@ export interface MastermindView extends PlayerView {
 }
 export type PlayerResult<V extends PlayerView> =
   | { status: 'ok' | 'paused'; view: V }
-  | { status: 'rejected'; reason: 'invalid-command' | 'stale-revision' | 'not-your-decision' };
+  | { status: 'rejected'; reason: 'invalid-command' | 'stale-revision' | 'not-your-decision' | 'ability-already-used' };
 /** Authentication binds a port to its actor; caller-supplied actor fields are never trusted. */
 export interface ProtagonistPort {
   view(): PlayerView;

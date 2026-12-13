@@ -20,6 +20,8 @@ export interface VisibleChange {
   after?: number;
 }
 export interface EffectSource {
+  /** Native source inventory paths; preserved through inference serialization. */
+  sourceRules?: string[];
   ownerRange?: 'self' | 'self-board' | 'same-area';
   deathGuard?: boolean;
   selection?: { key: string; different: string[]; equal: string[] };

@@ -1,0 +1,1519 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>求解器 4 · 解空间定义与分阶段求解方案</title>
+    <style>
+      :root {
+        --paper: #f7f6f0;
+        --surface: #fffefa;
+        --ink: #1b322f;
+        --sub: #506863;
+        --rule: #ccd6cf;
+        --green: #006551;
+        --mint: #e2f1e8;
+        --ochre: #91501d;
+        --sand: #fbecd9;
+        --red: #9c3d2c;
+        --serif: 'Source Han Serif SC', 'Noto Serif SC', 'Songti SC', 'SimSun', serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        scroll-padding-top: 18px;
+      }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font:
+          16px/1.82 'Microsoft YaHei UI',
+          'PingFang SC',
+          system-ui,
+          sans-serif;
+        overflow-wrap: anywhere;
+      }
+      a {
+        color: var(--green);
+        text-decoration-thickness: 1px;
+        text-underline-offset: 4px;
+      }
+      a:hover {
+        color: var(--ochre);
+      }
+      a:focus-visible,
+      button:focus-visible,
+      summary:focus-visible {
+        outline: 3px solid #b25c21;
+        outline-offset: 3px;
+      }
+      .wrap {
+        width: min(1240px, 93%);
+        margin: auto;
+      }
+      header {
+        background: #153d37;
+        color: #fcfbf3;
+      }
+      .topline,
+      .label,
+      .num,
+      nav small,
+      .overline {
+        font:
+          600 12px/1.5 'Consolas',
+          'Microsoft YaHei',
+          monospace;
+        letter-spacing: 0.1em;
+      }
+      .topline {
+        display: flex;
+        justify-content: space-between;
+        gap: 16px;
+        align-items: center;
+        flex-wrap: wrap;
+        border-bottom: 1px solid #ffffff38;
+        padding: 18px 0;
+        color: #c5e7da;
+      }
+      header a {
+        color: inherit;
+      }
+      header a:hover {
+        color: #ffe3b1;
+      }
+      .hero {
+        display: grid;
+        grid-template-columns: 1fr 290px;
+        gap: 42px;
+        align-items: center;
+        padding: 44px 0 46px;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      h1,
+      h2 {
+        font-family: var(--serif);
+        line-height: 1.35;
+      }
+      h1 {
+        font-size: clamp(32px, 4vw, 49px);
+        letter-spacing: 0.02em;
+        margin-bottom: 14px;
+      }
+      .hero p {
+        font-size: 18px;
+        line-height: 1.8;
+        max-width: 42em;
+        color: #def1e9;
+      }
+      .start {
+        border-left: 2px solid #e0bc83;
+        padding-left: 22px;
+        font-size: 14px;
+        line-height: 1.8;
+        color: #e1eee9;
+      }
+      .start b {
+        color: #f9ce8f;
+        display: block;
+        margin-bottom: 5px;
+        font-size: 16px;
+      }
+      article {
+        display: grid;
+        grid-template-columns: 188px minmax(0, 1fr);
+        gap: clamp(20px, 4.3vw, 70px);
+        align-items: start;
+        padding: 40px 0 78px;
+      }
+      nav {
+        position: sticky;
+        top: 24px;
+        display: grid;
+        font-size: 14px;
+      }
+      nav small {
+        color: var(--sub);
+        padding: 6px 0 15px;
+      }
+      nav a {
+        display: flex;
+        gap: 14px;
+        align-items: baseline;
+        padding: 10px 0;
+        border-top: 1px solid var(--rule);
+        text-decoration: none;
+        color: var(--sub);
+      }
+      nav a:last-child {
+        border-bottom: 1px solid var(--rule);
+      }
+      nav a[aria-current] {
+        color: var(--green);
+        font-weight: bold;
+      }
+      .num,
+      .label,
+      .overline {
+        color: var(--green);
+      }
+      main {
+        min-width: 0;
+      }
+      section {
+        margin: 0 0 40px;
+        padding-bottom: 42px;
+        border-bottom: 1px solid var(--rule);
+      }
+      section:last-child {
+        margin-bottom: 0;
+        border-bottom: 0;
+        padding-bottom: 0;
+      }
+      h2 {
+        font-size: clamp(24px, 2.4vw, 33px);
+        margin-bottom: 16px;
+      }
+      .label {
+        display: block;
+        margin-bottom: 7px;
+        letter-spacing: 0.16em;
+      }
+      h3 {
+        font-size: 18px;
+        line-height: 1.5;
+        margin: 24px 0 8px;
+      }
+      p + p {
+        margin-top: 10px;
+      }
+      .note,
+      small,
+      .refs,
+      .sub {
+        color: var(--sub);
+        font-size: 14px;
+      }
+      .note {
+        margin-top: 13px;
+      }
+      code,
+      pre,
+      .formula {
+        font-family: 'Cascadia Mono', Consolas, 'Microsoft YaHei', monospace;
+      }
+      code {
+        font-size: 0.93em;
+        color: #135a4e;
+        background: #e9eee8;
+        border-radius: 3px;
+        padding: 1px 4px;
+      }
+      .formula {
+        background: var(--mint);
+        padding: 19px 24px;
+        margin: 16px 0;
+        border-left: 4px solid var(--green);
+        line-height: 1.7;
+      }
+      .formula b {
+        display: block;
+        font-size: 18px;
+        color: #064c40;
+      }
+      .formula p {
+        font-family: 'Microsoft YaHei', sans-serif;
+        font-size: 15px;
+        margin-top: 6px;
+      }
+      .warn {
+        background: var(--sand);
+        border-left: 4px solid #be7733;
+        padding: 15px 19px;
+        margin: 18px 0 0;
+        color: #643d1b;
+        font-size: 15px;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 15px 0 0;
+        background: var(--surface);
+        font-size: 15px;
+        line-height: 1.72;
+      }
+      th,
+      td {
+        padding: 12px 15px;
+        border-bottom: 1px solid var(--rule);
+        text-align: left;
+        vertical-align: top;
+      }
+      th {
+        font-weight: 600;
+        color: #3b5954;
+        background: #e5ebe5;
+        font-size: 14px;
+      }
+      td:first-child {
+        font-weight: 600;
+      }
+      .grid3 th:first-child {
+        width: 19%;
+      }
+      .grid3 th:nth-child(2) {
+        width: 40%;
+      }
+      .detail th:first-child {
+        width: 20%;
+      }
+      .detail th:nth-child(2) {
+        width: 35%;
+      }
+      .demo {
+        margin-top: 22px;
+        padding: 23px;
+        background: var(--surface);
+        border: 1px solid #bdcec4;
+        border-radius: 12px;
+      }
+      .buttons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 7px;
+        margin-top: 10px;
+      }
+      button {
+        cursor: pointer;
+        font: inherit;
+        line-height: 1.6;
+        font-size: 14px;
+        background: var(--surface);
+        border: 1px solid #b3c6be;
+        border-radius: 6px;
+        padding: 8px 13px;
+        color: #224841;
+      }
+      button:hover {
+        background: var(--mint);
+      }
+      button[aria-pressed='true'] {
+        background: var(--green);
+        color: white;
+        border-color: var(--green);
+      }
+      .demoheader {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        align-items: center;
+        flex-wrap: wrap;
+        margin: 22px 0 10px;
+      }
+      .demoheader h3 {
+        margin: 0;
+        font-size: 19px;
+      }
+      #totals {
+        font-weight: bold;
+        color: var(--green);
+        font-variant-numeric: tabular-nums;
+      }
+      .matrix {
+        table-layout: fixed;
+        margin: 12px 0;
+      }
+      .matrix th,
+      .matrix td {
+        text-align: center;
+        padding: 11px 6px;
+        border: 4px solid var(--surface);
+        vertical-align: middle;
+      }
+      .matrix th:first-child {
+        width: 15%;
+      }
+      .matrix tr td {
+        color: #6d7b77;
+        background: #f2f3ef;
+      }
+      .matrix tr td[data-n='1'],
+      .matrix tr td[data-n='2'] {
+        color: var(--green);
+        background: var(--mint);
+        font-weight: 700;
+      }
+      .matrix tr td[data-n='2'] {
+        border-bottom: 4px solid var(--green);
+      }
+      #finding {
+        font-weight: 600;
+        margin: 14px 0 5px;
+      }
+      #reason {
+        font-size: 15px;
+        color: var(--sub);
+      }
+      #paths {
+        margin-top: 12px;
+        display: grid;
+        gap: 4px;
+        font-size: 14px;
+      }
+      #paths > div {
+        display: grid;
+        grid-template-columns: 1.35fr 1.6fr 1fr;
+        gap: 8px;
+        padding: 6px 10px;
+        background: #f1f4f0;
+      }
+      #paths > div > span:last-child {
+        color: var(--sub);
+      }
+      details {
+        margin-top: 16px;
+        font-size: 15px;
+        border-top: 1px solid var(--rule);
+        padding: 12px 0 0;
+      }
+      summary {
+        cursor: pointer;
+        font-weight: bold;
+        color: var(--green);
+      }
+      details[open] summary {
+        margin-bottom: 10px;
+      }
+      ol,
+      ul {
+        padding-left: 1.3em;
+        margin: 10px 0;
+      }
+      li {
+        margin: 5px 0;
+      }
+      .steps {
+        list-style: none;
+        padding: 0;
+        margin: 18px 0;
+        counter-reset: step;
+      }
+      .steps li {
+        position: relative;
+        counter-increment: step;
+        margin: 0;
+        padding: 0 0 19px 48px;
+      }
+      .steps li::before {
+        content: counter(step, decimal-leading-zero);
+        font:
+          600 14px/32px Consolas,
+          monospace;
+        position: absolute;
+        left: 0;
+        top: 0;
+        border-radius: 50%;
+        width: 32px;
+        text-align: center;
+        background: var(--mint);
+        color: var(--green);
+      }
+      .steps li:last-child {
+        padding-bottom: 0;
+      }
+      .steps strong {
+        display: block;
+        font-size: 17px;
+      }
+      pre {
+        background: #193e38;
+        color: #effaf6;
+        border-radius: 8px;
+        font-size: 14px;
+        line-height: 1.85;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        padding: 19px 22px;
+      }
+      .refs {
+        margin-top: 16px;
+      }
+      .refs a {
+        display: inline-block;
+        margin-right: 12px;
+      }
+      .road td:first-child {
+        color: var(--green);
+      }
+      .road tr.key td {
+        background: #e5f2ea;
+      }
+      footer {
+        border-top: 1px solid var(--rule);
+        color: var(--sub);
+        padding: 20px 0 34px;
+        font-size: 13px;
+      }
+      .printonly {
+        display: none;
+      }
+      @media (max-width: 930px) {
+        .hero {
+          grid-template-columns: 1fr;
+          gap: 19px;
+          padding: 30px 0;
+        }
+        .start {
+          padding-left: 14px;
+        }
+        article {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 26px;
+          padding: 22px 0 45px;
+        }
+        nav {
+          position: static;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 0 12px;
+        }
+        nav a {
+          gap: 7px;
+        }
+        nav small {
+          display: none;
+        }
+        nav a:last-child {
+          border-bottom: 0;
+        }
+      }
+      @media (max-width: 650px) {
+        body {
+          font-size: 15px;
+        }
+        .wrap {
+          width: 91%;
+        }
+        .topline {
+          gap: 6px;
+        }
+        .hero p {
+          font-size: 16px;
+        }
+        .hero {
+          padding: 24px 0;
+        }
+        h1 {
+          font-size: 30px;
+        }
+        nav {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          font-size: 13px;
+        }
+        section {
+          padding-bottom: 28px;
+          margin: 0 0 29px;
+        }
+        .formula,
+        .warn,
+        pre {
+          padding: 14px;
+        }
+        .formula b {
+          font-size: 16px;
+        }
+        pre {
+          font-size: 13px;
+        }
+        .demo {
+          padding: 14px 11px;
+        }
+        .buttons {
+          gap: 6px;
+        }
+        button {
+          flex: 1 1 43%;
+          padding: 7px 3px;
+          font-size: 13px;
+        }
+        .matrix th,
+        .matrix td {
+          font-size: 13px;
+          padding: 8px 2px;
+          border-width: 2px;
+        }
+        .matrix th:first-child {
+          width: 17%;
+        }
+        #paths > div {
+          grid-template-columns: 1fr 1fr;
+          gap: 2px 8px;
+          font-size: 13px;
+        }
+        #paths > div > span:nth-child(2) {
+          grid-row: 2;
+          grid-column: 1/-1;
+        }
+        #paths > div > span:last-child {
+          text-align: right;
+        }
+        .steps li {
+          padding-left: 40px;
+        }
+        table.list,
+        table.list tbody,
+        table.list tr,
+        table.list td {
+          display: block;
+        }
+        table.list thead {
+          position: absolute;
+          width: 1px;
+          height: 1px;
+          clip-path: inset(50%);
+          overflow: hidden;
+        }
+        table.list tr {
+          border-top: 1px solid var(--rule);
+          padding: 11px 13px;
+        }
+        table.list td {
+          padding: 3px 0;
+          border: none;
+        }
+        table.list td:first-child {
+          color: var(--green);
+          font-size: 16px;
+        }
+        table.list td[data-label]::before {
+          content: attr(data-label);
+          display: block;
+          font-size: 12px;
+          color: var(--sub);
+          font-weight: bold;
+        }
+      }
+      @media print {
+        @page {
+          size: A4;
+          margin: 15mm;
+        }
+        body {
+          font-size: 10.5pt;
+          background: white;
+          color: #111;
+        }
+        .wrap {
+          width: 100%;
+        }
+        article,
+        .hero {
+          display: block;
+          padding: 10px 0;
+        }
+        header,
+        .hero p,
+        .start,
+        .start b,
+        .topline,
+        pre {
+          color: #111;
+          background: white;
+        }
+        .hero p {
+          font-size: 12pt;
+        }
+        .start {
+          margin-top: 10px;
+        }
+        h1 {
+          font-size: 23pt;
+        }
+        h2 {
+          font-size: 17pt;
+        }
+        nav,
+        .topline a,
+        .buttons,
+        .demo,
+        .no-print {
+          display: none;
+        }
+        .printonly {
+          display: block;
+        }
+        section {
+          padding-bottom: 16px;
+          margin-bottom: 18px;
+        }
+        table,
+        pre,
+        .note,
+        .refs,
+        details {
+          font-size: 9pt;
+        }
+        td,
+        th {
+          padding: 6px;
+        }
+        h2,
+        h3,
+        summary,
+        .label {
+          break-after: avoid;
+        }
+        tr,
+        li,
+        .formula,
+        .warn,
+        pre {
+          break-inside: avoid;
+        }
+        a {
+          color: inherit;
+          text-decoration: none;
+        }
+        pre {
+          border: 1px solid #aaa;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header id="top">
+      <div class="wrap">
+        <div class="topline">
+          <span>惨剧轮回　 /　 求解器 4　 /　 设计提案</span><a href="#roadmap">查看实施顺序 ↓</a>
+        </div>
+        <div class="hero">
+          <div>
+            <h1>解空间定义与分阶段求解</h1>
+            <p>
+              每个游戏阶段处理自己的时点、选择与公告。所有阶段共享同一组候选，检验一份剧本能否沿同一段合法经历解释截至现在的全部记录。
+            </p>
+          </div>
+          <div class="start">
+            <b>建议第一版只做 FS 的一个问题</b>剧作家能力阶段，学校增加 1
+            枚密谋。谁可以造成这次变化？到第二天，这个来源还能用吗？
+          </div>
+        </div>
+      </div>
+    </header>
+    <div class="wrap">
+      <article>
+        <nav aria-label="目录">
+          <small>阅读顺序</small>
+          <a href="#meaning"><span class="num">01</span>解空间定义</a>
+          <a href="#example"><span class="num">02</span>三天推演</a>
+          <a href="#algorithm"><span class="num">03</span>一次求解</a>
+          <a href="#phases"><span class="num">04</span>各阶段职责</a>
+          <a href="#roadmap"><span class="num">05</span>开发与验收</a>
+          <a href="#basis"><span class="num">06</span>机器规则依据</a>
+        </nav>
+        <main>
+          <section id="meaning">
+            <span class="label">01　定义核对</span>
+            <h2>一个组合能否成立，要看整段历史</h2>
+            <p>
+              <strong>建议保留求解器 4 的三个判断和联合关系。</strong
+              >项目术语定义了什么算合法解，求解器 4
+              的定义规定了要向玩家显示什么。重做时要把两者之间的证明条件写清楚，尤其是“可能是”的含义。
+            </p>
+            <div class="formula">
+              <b>Kₜ = { (剧本 θ，状态 sₜ) ｜ 存在一条相容的合法历史 }</b>
+              <p>
+                固定规则版本、模组、观察者和历史前缀。θ 满足全部制作规则与公开设定。历史从 θ
+                合法开始，走到当前时点，产生该观察者实际获知的记录，并落在
+                sₜ。已知选择固定，秘密选择只需存在一种连贯解释。开放窗口只比已经可见的前缀。
+              </p>
+            </div>
+            <table class="list detail">
+              <thead>
+                <tr>
+                  <th>层次</th>
+                  <th>保留什么</th>
+                  <th>怎样使用</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>固定剧本 θ</td>
+                  <td>规则 Y、X 集合、配置身份、角色名单与登场参数、各日真实事件及当事人等。</td>
+                  <td>
+                    由合法制作条件构造，未收录的剧本也有资格。只看到八人在场，不能推出完整名单恰好八人。
+                  </td>
+                </tr>
+                <tr>
+                  <td>运行状态 sₜ</td>
+                  <td>
+                    在场、位置、实际指示物、有效身份与能力、手牌、限次、前轮记录、待执行效果及当前结算进度。
+                  </td>
+                  <td>
+                    每条历史带着自己的状态进入下一阶段。身份变化只影响对应时点，不能倒改制作配额。两条历史即使盘面相同，剩余次数也可能不同。
+                  </td>
+                </tr>
+                <tr>
+                  <td>玩家查询</td>
+                  <td>配置身份、X／Y、事件当事人，以及它们的条件、互斥、至少一项和多项组合。</td>
+                  <td>
+                    从 Kₜ
+                    投影。事件真名、有效身份和来源可作为解释变量。只要某个组合失去全部支持，就算一次缩减，即使每个单项仍有支持。
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+            <h3>把“还没排除”和“已经找到解释”分开</h3>
+            <p>
+              设 Q 为任一单项或联合命题。先确认当前范围有解，再分别查 Q
+              和它的否定。<strong>一定是</strong>需要 Q
+              有合法见证且反面已证明无解。<strong>一定不是</strong>需要反面有见证且 Q
+              已证明无解。其余未排除项在表中保留为<strong>可能是</strong>，另标“双方有见证”或“尚未判完”。只找到一条支持
+              Q 的历史，仍可能最终确定 Q。
+            </p>
+            <p class="note">
+              合法见证指可以按正向规则重放的完整前缀。基础记录已证明无解时停止身份判断，定位冲突窗口。如果仅假设分支无解，只报告该组假设不相容。规则缺口、预算中止、记录未收齐各自给出状态。
+            </p>
+            <div class="warn">
+              <strong>假设必须可撤销。</strong> 保留无附加假设的
+              Kₜ。用户猜测或暂按神灵、转校生不登场计算时，另查 Kₜ ∩ A，并公开条件
+              A。已经公示在名单内但尚未登场的角色仍占制作名额。登场或假设变更后，从受影响的最早时点重算，允许条件性排除恢复。固定规则与假设下，真正追加的历史只能收紧初始剧本集合。
+            </div>
+            <p class="refs">
+              <a href="../../CONTEXT.md">领域术语</a
+              ><a href="framework.html#section-7">完整历史相容性 §7</a
+              ><a href="framework.html#section-8">查询与矛盾 §8</a
+              ><a href="solver4-implementation-plan.html#boundary">求解器 4 的定义与边界</a>
+            </p>
+          </section>
+          <section id="example">
+            <span class="label">02　FS · 同一轮回的三个剧作家能力阶段</span>
+            <h2>第一天排除组合，第二天锁定 X</h2>
+            <p>
+              取一个限定条件下的例子。假设 Y
+              为「复仇的火种」，唯一主谋在甲、乙中。甲始终在学校，乙始终在医院，二人存活，均按实际位置发动。FS
+              只选一条 X，三条 X
+              起初都可分别搭配甲或乙。这里只看每个能力阶段内一次版图密谋增加，阶段间没有其他相关变化。
+            </p>
+            <p>
+              把可用来源限定为两项。<strong>主谋</strong>每个剧作家能力阶段可给自己所在的版图加 1
+              枚密谋。<strong>流言四起</strong>可选任意版图，每轮回限一次。假定没有其他来源、抵消、上限遮蔽或影响这两项的特殊规则。其余角色和日程只要求能合法补全，不在此例计数。
+            </p>
+            <div class="demo">
+              <span class="overline">选择已看到的记录　·　第 3 天有三种互斥的试验输入</span>
+              <div class="buttons" role="group" aria-label="选择历史前缀">
+                <button type="button" data-i="0" aria-pressed="false">开局条件</button>
+                <button type="button" data-i="1" aria-pressed="true">第 1 天 · 学校</button>
+                <button type="button" data-i="2" aria-pressed="false">第 2 天 · 医院</button>
+                <button type="button" data-i="3" aria-pressed="false">第 3 天 · 学校</button>
+                <button type="button" data-i="4" aria-pressed="false">第 3 天 · 医院</button>
+                <button type="button" data-i="5" aria-pressed="false">第 3 天 · 神社</button>
+              </div>
+              <div aria-live="polite" aria-atomic="true">
+                <div class="demoheader">
+                  <h3 id="trace">学校 +1</h3>
+                  <span id="totals">4 种组合 · 5 条来源路径</span>
+                </div>
+                <table
+                  class="matrix"
+                  aria-label="主谋人选与 X 的联合关系，每格为该组合可行的来源路径数"
+                >
+                  <thead>
+                    <tr>
+                      <th scope="col">主谋</th>
+                      <th scope="col">开膛者的魔影</th>
+                      <th scope="col">流言四起</th>
+                      <th scope="col">最黑暗的剧本</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <th scope="row">甲</th>
+                      <td data-n="1">1 条</td>
+                      <td data-n="2">2 条</td>
+                      <td data-n="1">1 条</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">乙</th>
+                      <td>排除</td>
+                      <td data-n="1">1 条</td>
+                      <td>排除</td>
+                    </tr>
+                  </tbody>
+                </table>
+                <p id="finding">
+                  甲乙都可能，三条 X 也都可能。但若乙是主谋，X 只能是「流言四起」。
+                </p>
+                <p id="reason">
+                  乙不能给学校放密谋。甲与「流言四起」有两种解释，区别在于这次是否消耗了本轮限次。
+                </p>
+              </div>
+              <details open>
+                <summary>查看每条来源路径与剩余次数</summary>
+                <div id="paths"></div>
+              </details>
+              <p class="note">
+                组合只统计“主谋人选 ×
+                X”。路径另计每天用的来源，同一格可以有两条。这里用预先核对的样例展示结果，不代表完整剧本数，也不表示概率。
+              </p>
+            </div>
+            <div class="printonly">
+              <p>
+                开局为 6 种组合、6 条空路径。第 1 天学校 +1 后为 4 种、5 条，乙只能搭配流言四起。第
+                2 天医院 +1 后为 2 种、2 条，甲走主谋→流言，乙走流言→主谋。第 3 天学校 +1
+                只剩甲，医院 +1 只剩乙，神社 +1 则与限定条件冲突。
+              </p>
+            </div>
+            <h3>第二天结束后，为什么还要保留两条解释？</h3>
+            <p>
+              “学校 →
+              医院”留下两条路。甲是主谋时，第一天用主谋，第二天用流言。乙是主谋时，第一天用流言，第二天用主谋。两条路径都用完了流言，但第三天能影响的版图不同。若只保存“主谋可能是甲或乙”和“第一天有两种来源”，就会误以为乙也能在第一天用主谋解释学校。
+            </p>
+            <p class="note">
+              允许用一个逻辑析取合并存储，只要各自的主谋、来源、消耗和证据还能对应。若第三天是神社
+              +1，先检查本例的来源限制、位置和次数。不能把这条冲突直接推广到整个 FS 模组。
+            </p>
+            <p class="refs">
+              <a href="../../facts/data/modules/13222d412f58d5ab.json">FS 模组</a
+              ><a href="../../facts/data/rules/1f8cc331344933ed.json">复仇的火种</a
+              ><a href="../../facts/data/identities/c6319a0ee0d7bd24.json">主谋</a
+              ><a href="../../facts/data/rules/8ff617a0561ece90.json">流言四起</a
+              ><a href="../../facts/data/rules/0b496a30dc97c633.json">开膛者的魔影</a
+              ><a href="../../facts/data/rules/4c4962bd490123e1.json">最黑暗的剧本</a>
+            </p>
+          </section>
+          <section id="algorithm">
+            <span class="label">03　增量求解步骤</span>
+            <h2>先用公告找来源，再沿同一分支正向验证</h2>
+            <p>
+              建议用有限域约束保存剧本，按需搜索能解释观察的执行路径。每个阶段都接收上一个阶段留下的联合约束、运行状态和未完成事项。公告可以帮助排序，不能单独决定哪些规则有资格执行。
+            </p>
+            <ol class="steps">
+              <li>
+                <strong>开局只建立一次制作约束。</strong>锁定规则包、观察者与公开表，创建
+                Y、X、角色配置、登场、事件真名和当事人变量。先选合法主副线组合，再按对应身份配额、上限、特殊制作条件及例外限制分配。事件日程与身份共享同一组角色变量。用条件约束保留未确定的组合，避免提前展开所有完整剧本。
+              </li>
+              <li>
+                <strong>接收一个完整的观察组或明确的窗口边界。</strong
+                >按观察者序号追加原始记录。保留轮回、日期、阶段、同时组、获知时点和命题有效时点。先缓存尚未到齐的同时组。晚到的披露指向过去时，约束过去的变量，再更新之后的结论。记录中明确的析取原样保存。
+              </li>
+              <li>
+                <strong>把每个候选推进到正确的规则时点。</strong
+                >处理到期任务、前置结算和已知动作。用当时的快照读取位置、存活、有效数量、身份与能力归属。已知规则与隐藏规则若同批成立，一起结算。允许零个或多个无可见结果的合法步骤，记录消耗、选择、完成与进度。
+              </li>
+              <li>
+                <strong>按合法来源分支，绑定尚未知的量。</strong
+                >从当前时点的规则、角色、身份、事件及未完成来源中找解释。强制条件未知时，分别保留条件成立与不成立的约束。任意能力保留不发动、所有合法次序和结束阶段的选择。已声明的目标固定，秘密对象按选择器分支。一次发动共用一套对象、次数和父子调用记录。
+              </li>
+              <li>
+                <strong>执行当前批次并处理必须后继。</strong
+                >从同一个入口快照确定全部已成立效果，统一处理替代、保护、净变化和实际死亡，再更新常驻。按文本处理已到时点的强制后继、子调用、来源完成及其反应。先登记结束要求，收尾后才决定能否执行“随后”。尚未到期的效果保留。已过的阶段强制时点不重开。
+              </li>
+              <li>
+                <strong>只比观察者能看见的结果。</strong
+                >按披露规则生成可见记录，与实收组逐项匹配对象、数量、时点、同时关系与公开选择，不利用组内展示次序。一个来源可以跨多个组，一个组也可能由多项效果共同造成。若下一条公告还没来，保存当前步骤和待交付结果。对已经明确矛盾的分支立即停止。
+              </li>
+              <li>
+                <strong>把仍成立的路径连回原来的联合关系。</strong
+                >同一条路上的条件取交，不同合法路取并。删去某条解释后，重查依赖它的配额、角色、事件、资源及联合命题。一个值在某条必要约束里已找不到任何支持时才局部删去。单项域不变、关系变窄时也要重新传播。未检查完的分支单独保留。
+              </li>
+              <li>
+                <strong>对指定问题找见证和反例，连同依据输出。</strong
+                >优先选与问题相关、可选值少的变量，按需补足其余制作与历史条件。正向重放通过才算见证。证明无解需要覆盖全部合法分支，或给出等价的约束矛盾证明。将已证结论回传约束队列，保留原始观察不变。结果绑定实际求到的记录版本。
+              </li>
+            </ol>
+            <div class="warn">
+              <strong>没有公告也要处理窗口关闭。</strong>
+              只有范围已知、窗口正常关闭、规则覆盖充分，且该解释的每种合法续行都会产生某项必报结果时，才能用缺失排除它。开放、中断、传输暂停或只收到完整同时组都不足以证明整个阶段没有后继。中断本身仍可按明确的结束规则检验。
+            </div>
+            <h3>第一版怎样存下这五条路径？</h3>
+            <p>
+              用一张小表保存本次公告涉及的变量，其余制作约束通过共同变量相连。开局记主谋人选 M、规则
+              X、流言剩余次数 U₀。每一天新增一个来源变量 C 和消耗后的次数
+              U。运行时由正向规则产生下列局部关系，示例省略其他无关状态。
+            </p>
+            <pre>
+学校此前为 0，收到版图公告 school，intrigue = 1
+路径一　C₁ = 主谋   ∧ M 在学校                ∧ U₁ = U₀
+路径二　C₁ = 流言   ∧ X = 流言四起 ∧ U₀ = 1  ∧ U₁ = 0
+当天关系 = 开局约束 ∧（路径一 ∨ 路径二）
+次日关系 = 当天关系 ∧ 医院公告对应的关系（共享 M、X、U₁）</pre
+            >
+            <p>
+              公告里的 <code>intrigue</code> 是结算后的版图总数。第三天学校再增加 1 枚，应当收到
+              2。第一天的五条路径可由两项带条件的来源表示，无需复制五份完整剧本。第二天把新条件与前一天的同名变量连接，不能让每一天各选一个主谋或各领一次流言。
+            </p>
+            <p class="note">
+              例如要解释“乙是主谋且 X
+              为开膛者的魔影为何被排除”，保存两项失败依据。第一项引用甲乙当时的位置和主谋的同区条件，第二项引用
+              FS 只有一个 X
+              槽以及流言四起的归属要求。只有在限定范围确实穷尽了来源时，这两项才共同构成排除证明。
+            </p>
+            <h3>需要跨阶段传递的最小信息</h3>
+            <table class="list detail">
+              <thead>
+                <tr>
+                  <th>对象</th>
+                  <th>建议内容</th>
+                  <th>约束</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>历史版本</td>
+                  <td>规则摘要、视角、原始观察前缀、假设集合、完成边界。</td>
+                  <td>真实记录与假设分开存。推论不追加为观察。重放同一组不能重复扣次数。</td>
+                </tr>
+                <tr>
+                  <td>联合分支</td>
+                  <td>父分支引用、剧本约束、状态差量、当前来源与步骤、绑定、资源和延迟队列。</td>
+                  <td>
+                    保留“哪个条件下有哪些状态”。只共享相同的历史前缀。尚未证明未来等价时，保留分支差异。
+                  </td>
+                </tr>
+                <tr>
+                  <td>结论依据</td>
+                  <td>
+                    命题及时点、观察序号、规则节点路径、绑定值、上下游依赖、窗口闭合与覆盖证据。
+                  </td>
+                  <td>
+                    一条依据失效不影响其余独立依据。恢复时回到最早受影响的检查点，首版可以从开局重算。
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+            <details open>
+              <summary>建议的求解循环与停止条件</summary>
+              <pre>
+收到观察组或关闭标记 G
+  取出前一版本所有可继续的联合分支，含未决任务
+  对每个分支，按时点推进到下一项可见结果、决策点或窗口结束
+    有多个合法选择 → 各自带上选择条件继续
+    暂无公告 → 更新状态，继续处理已到时点的规则
+    与 G 相容 → 保存新分支和未完成的来源
+    已证明矛盾 → 记录失败位置与原因，仅终止这条路
+    输入不足、规则缺失或预算用完 → 保留有条件的未决任务
+  合并同一前缀下的相容约束，重复传播到不再收紧
+  对登记的每个 Q，分别验证 Q 与 ¬Q 是否有合法历史
+  输出候选判断、联合关系、依据和未完成范围</pre
+              >
+              <p>
+                同一时点搜索没有可见变化的行动时，用包含未决选择、资源、进度和约束的状态去重。遇到无法证明等价或终止的路径，保留待定。搜索较慢时先返回已证结论，按同一输入版本续算。找出一条见证足以回答存在性，不能因此丢弃其他可供后续观察使用的路径。
+              </p>
+              <p>
+                传播停止只说明目前的局部条件不再缩紧。精确完成要求基础记录相容、事先指定的查询均已判完、相关未决任务不会改变答案。这个范围不自动扩展到全部可能的联合命题。
+              </p>
+            </details>
+          </section>
+          <section id="phases">
+            <span class="label">04　游戏内的阶段</span>
+            <h2>阶段负责时点，联合关系贯穿整局</h2>
+            <p>
+              开局先验证制作。进入游戏后，以规则规定的次序推进。下表合并写法相近的阶段，执行时仍保留各自独立的窗口。结算被中断时，沿规则允许的路径转入收尾。
+            </p>
+            <table class="list grid3">
+              <thead>
+                <tr>
+                  <th>时点</th>
+                  <th>这一阶段要判断什么</th>
+                  <th>交给下一步的内容</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>轮回开始</td>
+                  <td>
+                    保留上一轮结束处理后的快照，重置临时状态，按配置登场、恢复资源，再结算轮回开始的强制和任意效果。第一轮没有上一轮。
+                  </td>
+                  <td>
+                    本轮初始状态、跨轮知识和延迟登场参数。已公开亲友与因果线各自读取相应历史。
+                  </td>
+                </tr>
+                <tr>
+                  <td>回合开始</td>
+                  <td>先确定当天登场角色，再处理该时点的规则。第 1 天也有这个阶段。</td>
+                  <td>新的在场集合与有效状态。第 1 天登场的转校生不参与此前轮回开始的效果。</td>
+                </tr>
+                <tr>
+                  <td>剧作家行动<br />主人公行动</td>
+                  <td>
+                    固定观察者已知的放置和已确认选择。对未知牌面只约束持有者、位置、可用牌和剩余次数。
+                  </td>
+                  <td>牌与目标的联合约束。可在翻牌时集中计算，但不能漏掉此前确认的自己方行动。</td>
+                </tr>
+                <tr>
+                  <td>行动结算</td>
+                  <td>
+                    统一翻开，与盖牌时的同一牌位和资源核对。处理规则修正，依次结算移动、增加、减少，最后回收。
+                  </td>
+                  <td>
+                    移动后的区域、指示物和手牌去向。限次牌即使效果被禁止，也需按使用规则记账。
+                  </td>
+                </tr>
+                <tr>
+                  <td>剧作家能力</td>
+                  <td>
+                    先处理同一时点的强制批。普通任意能力与获准的友好能力可穿插，每次完整收尾。考虑提前结束。
+                  </td>
+                  <td>
+                    保留各解释对应的来源、合法目标、位置、阶段次数与每轮次数。剧作家使用友好能力不走主人公拒绝流程。
+                  </td>
+                </tr>
+                <tr>
+                  <td>主人公能力</td>
+                  <td>
+                    核对资格、阈值、声明、目标和拒绝。区分不得拒绝、可拒绝、必须拒绝。接受后检查效果与完成后继。
+                  </td>
+                  <td>
+                    十周年拒绝不消耗每轮限次，也不触发完成。没有盘面变化的正常完成仍可能扣次数和触发后继。
+                  </td>
+                </tr>
+                <tr>
+                  <td>事件</td>
+                  <td>
+                    按真实事件、当事人、发生资格与例外决定是否发生，核对公告后再结算效果和完成反应。保留真实名称与公开名称的对应。
+                  </td>
+                  <td>
+                    区分未发生、发生但无现象、只调用事件效果、发生后被中断。跨天保留本轮及本局发生记录。
+                  </td>
+                </tr>
+                <tr>
+                  <td>队长交替</td>
+                  <td>按规则更新队长及后续选择权限。</td>
+                  <td>保留每个选择发生时的实际选择方，防止用新队长解释之前的决定。</td>
+                </tr>
+                <tr>
+                  <td>回合结束</td>
+                  <td>
+                    处理到期前置，再建立通常强制批。对每项死亡请求处理不死、护卫、替死与实际死亡反应，再执行获准的任意能力。
+                  </td>
+                  <td>
+                    同批一名角色可收到多项请求，但只发生一次实际死亡。后续状态变化不重开普通强制窗口。正常结束后进入下一天或轮回结束。
+                  </td>
+                </tr>
+                <tr>
+                  <td>轮回结束<br />最终决战</td>
+                  <td>
+                    保留既有失败，处理明确的轮末效果、披露和胜负，保存最终快照。按规则进入下一轮、最终决战或终局。
+                  </td>
+                  <td>
+                    新轮仅重置规定的状态。最终决战只使用已经取得的猜测反馈，不读取隐藏答案，也不提前使用未来胜负。
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+            <p class="note">
+              扩展阶段时增加适用的前置、常驻和特殊结束条件。例如 HSA 诅咒与 AHR 到期 EX
+              先于普通回合结束强制批。LL 需另校验阶段内特殊胜利和个人私密信息的视角。AHR
+              在前置时点已过后新登记世界移动的到期边界，沿用待裁定标记，不据此作确定排除。
+            </p>
+            <p class="refs">
+              <a href="../../facts/text/articles/156717aa7f6b1574.txt">基础规则 §§2–6</a
+              ><a href="solver4-successor-rule-audit.html">三个阶段的时点与收尾</a
+              ><a href="solver4-phenomenon-successors.html">隐藏来源的后继</a
+              ><a href="../../facts/data/faq/e4abf24a9104631d.json">已过强制窗口的例子</a>
+            </p>
+          </section>
+          <section id="roadmap">
+            <span class="label">05　开发顺序</span>
+            <h2>先验证一条跨日推理，再接完整轮回</h2>
+            <p>
+              推荐先做第 1、2
+              期。它们合起来能回答一个真实的推理问题，也能暴露最容易被单格测试漏掉的错误。各期都可以用有明确前提的阶段入口样例独立验收，接通全流程以后再从公开开局重放。
+            </p>
+            <table class="list grid3 road">
+              <thead>
+                <tr>
+                  <th>交付批次</th>
+                  <th>本期实现</th>
+                  <th>可以进入下一期的条件</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>1　FS 开局</td>
+                  <td>
+                    先限定标准
+                    FS、明确名单与支持的普通角色。建立制作约束、观察前缀、假设隔离、单项及联合查询、依据记录。
+                  </td>
+                  <td>
+                    主副线、身份配额、事件当事人可联合查询。「最黑暗的剧本」暴徒 0 至 2
+                    人均按条件校验。名单完整与只看到在场角色得出不同约束。
+                  </td>
+                </tr>
+                <tr class="key">
+                  <td>2　FS 剧作家能力</td>
+                  <td>
+                    给定已核实的阶段入口，接入主谋与流言四起。复用目标选择、效果和限次。支持连续两天，第三天做反例。未接入的阶段只接受明确限定的测试前提。
+                  </td>
+                  <td>
+                    复现上例 6 → 4 → 2 种组合、6 → 5 → 2 条路径。能说出乙与另外两条 X
+                    为什么互斥，解释被删时只撤去对应支持。第三天数据不能影响前两天。
+                  </td>
+                </tr>
+                <tr>
+                  <td>3　FS 回合结束</td>
+                  <td>
+                    加入强制批、任意能力、实际死亡与失败、公告闭合及中断。让阶段入口直接继承上一段的联合约束。
+                  </td>
+                  <td>
+                    对同一强制能力逐一验证有结果、完整窗口缺失、窗口未闭、保护替代、另一合法来源。两名杀人狂同时成立时均结算。
+                  </td>
+                </tr>
+                <tr>
+                  <td>4　FS 单日</td>
+                  <td>
+                    按顺序接回合开始、双方行动、翻牌结算、主人公能力、事件与队长交替。逐个替换测试入口，保留同一套分支与证明。
+                  </td>
+                  <td>
+                    拒绝后仍可合法再声明。失踪移动后的密谋读取同一当事人的新区域。能区分事件未发生和发生但无现象。逐组输入与一次输入得出相同语义。
+                  </td>
+                </tr>
+                <tr>
+                  <td>5　FS 跨轮回</td>
+                  <td>
+                    加入轮回开始与结束、跨轮资源、迟到披露、神灵与转校生、名单假设恢复。补齐计划支持的角色例外和互动。
+                  </td>
+                  <td>
+                    上一轮死亡亲友正式公开后影响下一轮。撤销登场假设后与按新条件从头重算一致。回看旧前缀不带入后来的知识。
+                  </td>
+                </tr>
+                <tr>
+                  <td>6　BTX 与扩展</td>
+                  <td>
+                    先上双
+                    X、制作属性、常驻身份与获得能力，再加入周年差异。其余模组按伪造、完成反应、前置结算和特殊胜利等机制逐项扩展。
+                  </td>
+                  <td>
+                    通过下方病毒用例及双 X
+                    联合检查。每个模组声明已覆盖与未决范围。相同记录下验证增量求解和完整重算，再根据耗时决定缓存与压缩。
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+            <h3>首个开发任务可以直接按这四个接口拆</h3>
+            <ul>
+              <li>
+                <code>initialize</code>
+                读取规则、视角和公开开局，返回可继续约束的初始空间及覆盖范围。
+              </li>
+              <li>
+                <code>advance</code>
+                接收上版空间、观察组或关闭标记，返回新版本、仍未判完的任务与变化的关系。历史更正可先走全量重建。
+              </li>
+              <li>
+                <code>query</code> 在指定前缀与假设下查询 Q
+                与反面，返回判断、证明进度、见证或冲突引用，不修改公共历史。
+              </li>
+              <li>
+                <code>explain</code>
+                沿引用列出使用的规则节点、实际绑定、原始观察和排除其他解释的理由。输出面向玩家时过滤无权获知的信息。
+              </li>
+            </ul>
+            <h3>BTX 必测例 · 同时检查出现和缺失</h3>
+            <p>
+              限定甲为配置平民，X
+              包含「妄想扩大病毒」，甲乙是同区仅有的两名存活角色。下表只检查甲这一个来源，其他来源独立保留。默认无保护或替代，窗口指回合结束中覆盖本次强制结算的公告窗口。
+            </p>
+            <table class="list grid3">
+              <thead>
+                <tr>
+                  <th>强制批入口</th>
+                  <th>观察与预期</th>
+                  <th>判定边界</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>有效不安 2</td>
+                  <td>乙死亡。病毒路径无法解释这次死亡。</td>
+                  <td>仍查其他来源，例如另一配置下的原生杀人狂。不能仅凭此否定整条 X。</td>
+                </tr>
+                <tr>
+                  <td>有效不安 3</td>
+                  <td>乙死亡。保留“病毒 ∧ 甲配置平民 ∧ 甲此时为杀人狂”。</td>
+                  <td>
+                    配置杀人狂也可提供解释时，不能反推出病毒已确定。实际不安 2 加绝望 1 也达到门槛。
+                  </td>
+                </tr>
+                <tr>
+                  <td>同为 3</td>
+                  <td>完整窗口中乙未死亡，且无任何阻止条件。排除这组绑定。</td>
+                  <td>
+                    窗口开放时不能据缺失排除。若乙有一枚护卫且只收到一次请求，应查护卫消耗，允许乙存活。
+                  </td>
+                </tr>
+                <tr>
+                  <td>3 降到 2</td>
+                  <td>若下降发生在强制批建立前，甲恢复为平民，此来源不再要求乙死亡。</td>
+                  <td>已过强制时点才升至 3，同样不补发该批次。每次读取均绑定当时快照。</td>
+                </tr>
+              </tbody>
+            </table>
+            <p class="refs">
+              <a href="../../facts/data/rules/081aa327f8b5d970.json">妄想扩大病毒</a
+              ><a href="../../facts/data/identities/fb09f2ef11754876.json">BTX 杀人狂</a
+              ><a href="../../facts/data/rules/6024eb416ca1ad89.json">潜伏的杀人狂</a
+              ><a href="../../facts/data/incidents/70aa0732e00330dc.json">FS 失踪</a
+              ><a href="../../facts/data/identities/9ecec918665d0a52.json">FS 亲友</a>
+            </p>
+            <div class="warn">
+              <strong>每期都留三份可核验的结果。</strong>
+              同一前缀下检查单项候选、联合关系和结论依据。用人工可穷尽的小例子核对漏解，用正向重放核对见证，用逐组输入和从头重算核对历史。对差异定位到首次分歧的时点、窗口和绑定，以规则正文和正向结果裁定。未支持的条件必须能使相关结论保持待定。
+            </div>
+          </section>
+          <section id="basis">
+            <span class="label">06　机器规则与验证边界</span>
+            <h2>正向规则提供语义，求解器负责找相容解释</h2>
+            <p>
+              从 <a href="../../packages/content/src/official/compile.ts">compileOfficial</a> 获取
+              <code>RulePack</code>，以模组、周年开关和规则摘要固定版本。按<a
+                href="../../packages/engine/src/runtime/model.ts"
+                >正向模型</a
+              >读取规则。可用<a href="../../packages/engine/src/runtime/source-rules.ts"
+                >原生来源目录</a
+              >定位节点，按时点和可见结果建立检索索引。索引只帮助找到可能来源，不能证明已经覆盖所有合法执行。
+            </p>
+            <table class="list detail">
+              <thead>
+                <tr>
+                  <th>原生入口</th>
+                  <th>直接使用的字段或语义</th>
+                  <th>新求解器需要做的事</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>
+                    <a href="../../packages/content/src/official/creation-semantics.ts">制作声明</a
+                    ><br /><a href="../../packages/engine/src/runtime/setup-rules.ts">制作条件</a>
+                  </td>
+                  <td>
+                    <code>setupRules</code
+                    >、主副线身份数、身份上限、<code>construction</code>、<code>culpritRequirement</code>。
+                  </td>
+                  <td>
+                    把声明作用在同一组变量上。将身份与真实事件、当事人和登场资格一起判断。区分名单成员、已登场、存活三个条件。
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <a href="../../packages/content/src/official/programs.ts">阶段能力与事件</a>
+                  </td>
+                  <td>
+                    <code>RuleProgram</code> 及
+                    <code>Ability</code>
+                    的时点、强制性、限次、<code>Step</code>、<code>ChoiceSpec</code>、<code>Effect</code>。
+                  </td>
+                  <td>
+                    按来源与步骤绑定选择，跨步骤保存引用。以 <code>brain</code> 的同区选择和
+                    <code>rumor-intrigue</code>
+                    的每轮限次为第一组。执行实际步骤，不能只匹配效果名称。
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <a href="../../packages/content/src/official/interaction-rules.ts"
+                      >角色及身份特性</a
+                    ><br /><a href="../../packages/engine/src/runtime/shared-lifecycle.ts"
+                      >生命周期</a
+                    >
+                  </td>
+                  <td>
+                    特性、身份覆盖、上轮读取与模块规则。病毒的
+                    <code>transformation</code> 是常驻变化，<code>serial-killer</code>
+                    才是回合结束强制能力。
+                  </td>
+                  <td>
+                    每批更新有效身份、资格、区域和特性。能力数组为空仍需检查声明与常驻。区分配置身份、有效身份、额外获得的能力。
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <a href="../../packages/engine/src/runtime/expressions.ts">表达式</a><br /><a
+                      href="../../packages/engine/src/runtime/program-ownership.ts"
+                      >能力归属</a
+                    >
+                  </td>
+                  <td>
+                    <code>Condition</code>、<code>Value</code>、<code>Selector</code>
+                    及有效身份读取。已绑定的输入用原生判断。
+                  </td>
+                  <td>
+                    遇到未知读取，先约束或分支，再交给正向逻辑。不能给未知角色、身份或数量随意填入默认值。按同一快照检查归属、条件、目标。
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <a href="../../packages/engine/src/runtime/card-settlement.ts">行动牌</a
+                    ><br /><a href="../../packages/engine/src/runtime/settlement.ts">批次结算</a>
+                  </td>
+                  <td>放置与回收、替代、死亡请求、状态提交及公开变化。</td>
+                  <td>
+                    使用分支自己的候选状态产生可见结果。先结算后比对，保留中途暂停的位置。只在适用条件明确时用局部结果预览加速。
+                  </td>
+                </tr>
+                <tr>
+                  <td><a href="../../packages/contracts/src/game.ts">观察契约</a></td>
+                  <td>
+                    <code>Observation</code> 的
+                    <code>sequence</code
+                    >、<code>simultaneousGroup</code>、<code>simultaneousSize</code>、<code>completion.interrupted</code>。
+                  </td>
+                  <td>
+                    区分公告、同时组、规则批次、来源和窗口。求解输入仅用该视角可知的记录。引擎私有快照、真实剧本与内部审计不可作为筛选证据。
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+            <h3>本方案的验证范围</h3>
+            <p>
+              <strong>已核对的规则片段</strong>　标准 FS
+              的两个来源使用实际机器规则的目标选择器和指示物公告预览，在限定条件下逐日展开，得到上述组合数和路径数。标准
+              BTX 用有效身份读取、强制条件、目标选择器与死亡请求处理检查了 2、3、2 加 1 绝望、回落到
+              2，以及有无护卫两种结果。
+            </p>
+            <p>
+              <strong>留待实施验证</strong
+              >　以上是局部规则样例，未构造完整对局。全历史搜索、跨轮回、所有角色交互、增量恢复与性能尚未验证。六期顺序及接口均为重做建议。本文只交付设计，未改求解器、规则包或规则资料。页面待人类验收。
+            </p>
+            <p class="note">
+              本次局部检查的规则包摘要前缀为 FS <code>f78e56c4bc9b</code>、BTX
+              <code>c345aa53446f</code>。规则包变化后应重新核对样例。
+            </p>
+          </section>
+        </main>
+      </article>
+      <footer>
+        惨剧轮回　 /　 解空间设计　 ·　 2026-12-12　 ·　 可离线阅读及打印　
+        <a href="#top">回到顶部 ↑</a>
+      </footer>
+    </div>
+    <script>
+      const names = ['开膛者的魔影', '流言四起', '最黑暗的剧本'];
+      const frames = [
+        [
+          '开局条件',
+          '两位主谋人选分别与三条 X 相容。',
+          '这里的六格只显示题设限定的两个变量，其他身份与事件仍须合法补全。',
+          [
+            [0, ''],
+            [1, ''],
+            [2, ''],
+            [3, ''],
+            [4, ''],
+            [5, ''],
+          ],
+        ],
+        [
+          '学校 +1',
+          '甲乙都可能，三条 X 也都可能。但若乙是主谋，X 只能是「流言四起」。',
+          '乙不能给学校放密谋。甲与「流言四起」有两种解释，区别在于这次是否消耗了本轮限次。',
+          [
+            [0, '主谋'],
+            [1, '主谋'],
+            [1, '流言'],
+            [2, '主谋'],
+            [4, '流言'],
+          ],
+        ],
+        [
+          '学校 → 医院',
+          'X 一定是「流言四起」，主谋仍可为甲或乙。',
+          '单一主谋无法在两个指定位置各放一枚。第二天若要由甲解释，第一天就不能已经用掉流言。两条幸存路径均已消耗该次数。',
+          [
+            [1, '主谋 → 流言'],
+            [4, '流言 → 主谋'],
+          ],
+        ],
+        [
+          '学校 → 医院 → 学校',
+          '只剩甲是主谋，X 为「流言四起」。',
+          '两条路径在第二天都已用掉流言，第三天只有甲能再给学校放密谋。',
+          [[1, '主谋 → 流言 → 主谋']],
+        ],
+        [
+          '学校 → 医院 → 医院',
+          '只剩乙是主谋，X 为「流言四起」。',
+          '流言不能重复使用。乙在第二天与第三天分别使用主谋，符合不同阶段的次数限制。',
+          [[4, '流言 → 主谋 → 主谋']],
+        ],
+        [
+          '学校 → 医院 → 神社',
+          '限定条件与第三天的记录冲突。暂停身份判断。',
+          '流言已经用完，甲乙都不在神社。首先核对位置、其他合法来源和开局假设，不能推出某个人一定是什么身份。',
+          [],
+        ],
+      ];
+      const el = (id) => document.getElementById(id);
+      const choices = [...document.querySelectorAll('button[data-i]')];
+      function show(i) {
+        const [trace, finding, reason, rows] = frames[i];
+        choices.forEach((b, j) => b.setAttribute('aria-pressed', String(i === j)));
+        el('trace').textContent = trace;
+        el('finding').textContent = finding;
+        el('reason').textContent = reason;
+        el('totals').textContent =
+          new Set(rows.map((r) => r[0])).size + ' 种组合 · ' + rows.length + ' 条来源路径';
+        document.querySelectorAll('.matrix td').forEach((td, j) => {
+          const n = rows.filter((r) => r[0] === j).length;
+          td.dataset.n = String(n);
+          td.textContent = n ? n + ' 条' : rows.length ? '排除' : '—';
+        });
+        const paths = el('paths');
+        paths.replaceChildren();
+        if (!rows.length) paths.textContent = '第 3 天剧作家能力阶段没有相容路径。';
+        for (const [j, line] of rows) {
+          const row = document.createElement('div');
+          const resource =
+            j % 3 !== 1 ? '无流言能力' : line.includes('流言') ? '流言已用' : '流言剩 1 次';
+          for (const str of [
+            (j < 3 ? '甲' : '乙') + ' · ' + names[j % 3],
+            line || '尚未发动',
+            resource,
+          ]) {
+            const span = document.createElement('span');
+            span.textContent = str;
+            row.append(span);
+          }
+          paths.append(row);
+        }
+      }
+      choices.forEach((b, i) => b.addEventListener('click', () => show(i)));
+      show(1);
+      document.querySelectorAll('table.list').forEach((table) => {
+        const labels = [...table.querySelectorAll('th')].map((th) => th.textContent);
+        table.querySelectorAll('tbody tr').forEach((tr) =>
+          [...tr.cells].forEach((td, i) => {
+            if (i) td.dataset.label = labels[i];
+          }),
+        );
+      });
+      const links = [...document.querySelectorAll('nav a')];
+      function updateNav() {
+        const active =
+          links
+            .filter((a) => document.querySelector(a.hash).getBoundingClientRect().top < 110)
+            .pop() || links[0];
+        links.forEach((a) => {
+          if (active === a) a.setAttribute('aria-current', 'location');
+          else a.removeAttribute('aria-current');
+        });
+      }
+      document.addEventListener('scroll', updateNav, { passive: true });
+      updateNav();
+      let collapsed = [];
+      window.addEventListener('beforeprint', () => {
+        collapsed = [...document.querySelectorAll('details:not([open])')];
+        collapsed.forEach((d) => (d.open = true));
+      });
+      window.addEventListener('afterprint', () => collapsed.forEach((d) => (d.open = false)));
+    </script>
+  </body>
+</html>

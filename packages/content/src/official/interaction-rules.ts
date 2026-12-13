@@ -1,7 +1,6 @@
 import type {
   CharacterTraits,
   IdentityTraits,
-  IncidentDefinition,
   RulePack,
   Ability,
 } from '../../../engine/src/runtime/model.js';
@@ -73,6 +72,7 @@ export const characterTraits: Record<string, CardRules<CharacterTraits>> = {
 };
 
 export const identityTraits: Record<string, CardRules<IdentityTraits>> = {
+  预言家: { sameAreaIncidentSuppression: { cmp: 'ne', left: { ref: '$self' }, right: { ref: '$target' } } },
   心上人: { partnerReaction: { survivor: '求爱者', paranoia: 6 } },
   求爱者: { partnerReaction: { survivor: '心上人', paranoia: 6 } },
   胆小鬼: {
@@ -93,11 +93,6 @@ export const identityTraits: Record<string, CardRules<IdentityTraits>> = {
   },
   双胞胎: { baseIncidentArea: 'diagonal' },
   侦探: { sameAreaIncidentTrigger: { cmp: 'eq', left: { game: 'ex' }, right: 0 } },
-};
-
-// 事件正文处理完后追加的步骤。沿用现行孤守与黑猫的处理，等待维护者裁定。
-export const incidentTraits: Record<string, Pick<IncidentDefinition, 'afterIncidentSteps'>> = {
-  孤守: { afterIncidentSteps: [{ moveOthersFromEffectiveArea: true, effects: [] }] },
 };
 
 export const moduleAbilities: Partial<Record<RulePack['module'], RulePack['moduleAbilities']>> = {

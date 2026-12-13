@@ -1,10 +1,18 @@
 import type { Area, Counter, Module } from '../../../contracts/src/game.js';
 import { destination } from './expressions.js';
+import type { Card } from './model.js';
 import { lifecycle } from './shared-lifecycle.js';
 
 export const mastermindCardImmune = (role: string) => role === '预言家' || role === '狼人';
+export const protagonistCardBlocked = (
+  direct: boolean,
+  exRestricted: boolean,
+  causal: boolean,
+  streamer: boolean,
+) => direct || (exRestricted && (causal || streamer));
 export const multipleBlocksApply = (module: Module, ex: number) => module === 'WM' && ex >= 3;
 export const goodwillMovePlot = '心无灵犀';
+export const transientCardFlags = ['cultist', 'cultist-area'] as const;
 export const cardBypassRoles: Record<'goodwill' | 'intrigue', readonly string[]> = {
   goodwill: [lifecycle.bypass.goodwill, lifecycle.bypass.otherTraveler],
   intrigue: [lifecycle.bypass.intrigue],
@@ -12,6 +20,20 @@ export const cardBypassRoles: Record<'goodwill' | 'intrigue', readonly string[]>
 
 export function affectedByBoardCards(character?: string) {
   return character === '幻想';
+}
+
+/** Native card grouping: one direct target and, when applicable, its one
+ * inherited area. Public footprint proofs use the same grouping operation. */
+export function cardTargetGroup<T extends { target: string }>(
+  placements: readonly T[], target: string, inheritedArea?: Area | (() => Area | undefined),
+): T[] {
+  return placements.filter(p => {
+    if (p.target === target) return true;
+    // Preserve the native OR's short circuit: a direct card does not need the
+    // receiver's type or area merely to establish group membership.
+    const area = typeof inheritedArea === 'function' ? inheritedArea() : inheritedArea;
+    return area !== undefined && p.target === area;
+  });
 }
 
 export function cardTotals(placements: readonly { kind: string }[]) {
@@ -46,4 +68,14 @@ export function cardCounterEffect(
       ? counter
       : undefined;
   return { counter, amount: Number(match[2]), block };
+}
+
+export function resolvedCardStatus(
+  card: Pick<Card, 'kind' | 'once' | 'status'>,
+  hopeCount: number,
+): Card['status'] {
+  if (card.kind === 'hope+1' && hopeCount === 1) return 'removed';
+  if (card.status !== 'set') return card.status;
+  if (card.kind === 'hope+1') return 'hand';
+  return card.once ? 'used' : 'hand';
 }

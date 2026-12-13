@@ -187,7 +187,7 @@ export function* generateDomain(pack: RulePack, opening: PlayerView): Generator<
               return;
             }
             const fragments =
-              opening.anniversary
+              opening.anniversary && setup.characters.some(c => c.identity === '平民')
                 ? setup.characters.filter((c) => c.identity === '平民').map((c) => c.id)
                 : [undefined];
             const alternateYs = setup.x.includes('疯狂的真相')

@@ -1,3 +1,6 @@
+import wmOfficial from './fixtures/wm-01g.json' with {type:'json'};
+import hsaOfficial from './fixtures/hsa-01g.json' with {type:'json'};
+import { anniversaryReviewModules, type ReviewProfile } from '../../../packages/contracts/src/review-profiles.js';
 import { observedRoster } from '../../../packages/engine/src/runtime/knowledge-domain.js';
 import type { ReviewSolverInputs } from '../../../packages/contracts/src/review.js';
 import { createSession } from '../../../packages/engine/src/runtime/ports.js';
@@ -8,10 +11,21 @@ import fsOfficial from './fixtures/fs-01g.json' with { type: 'json' };
 import btxOfficial from './fixtures/btx-01g.json' with { type: 'json' };
 
 import mcOfficial from './fixtures/mc-01g.json' with { type: 'json' };
+import ahrOfficial from './fixtures/ahr-01g.json' with { type: 'json' };
 import mzOfficial from './fixtures/mz-01g.json' with { type: 'json' };
 export const reviewSetup = fsOfficial.setup as GameSetup;
 export const btxReviewSetup = btxOfficial.setup as GameSetup;
-export const reviewProfiles = { FS: reviewSetup, BTX: btxReviewSetup, MC: mcOfficial.setup as GameSetup, MZ: mzOfficial.setup as GameSetup };
+const standardProfiles = { FS: reviewSetup, BTX: btxReviewSetup, MC: mcOfficial.setup as GameSetup, MZ: mzOfficial.setup as GameSetup,
+  HSA:hsaOfficial.setup as GameSetup, WM:wmOfficial.setup as GameSetup, AHR:ahrOfficial.setup as GameSetup };
+export const reviewProfiles: Record<ReviewProfile,GameSetup> = { ...standardProfiles } as Record<ReviewProfile,GameSetup>;
+for (const module of anniversaryReviewModules) {
+  const setup=structuredClone(standardProfiles[module]);
+  if (!setup.characters.some(c=>c.identity==='平民')) setup.characters.push({id:'extra',character:'女学生',identity:'平民'});
+  setup.anniversary=true;
+  setup.anniversaryFragment=setup.characters.find(c=>c.identity==='平民')!.id;
+  reviewProfiles[`${module}-anniversary`]=setup;
+}
+
 export type Session = Extract<ReturnType<typeof createSession>, { status: 'ready' }>;
 
 export function openGame(setup: GameSetup) {
@@ -110,6 +124,7 @@ export function solverInputs(game: Session): ReviewSolverInputs {
   const opening = game.host.publicOpening();
   const current = game.protagonists.p0.view();
   return {
+    solver4: { opening, current },
     solver1: {
       opening: { ...opening, roster: observedRoster(opening, current) },
       history: current.observations,

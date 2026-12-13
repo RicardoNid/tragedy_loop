@@ -50,7 +50,7 @@ check('alice-noop', [17, 454], '爱丽丝无目标仍消耗每轮一次，次日
   drain(l);
   assert.equal(l.state.characters.b!.counters.hope, 0);
 });
-check('singularity-once', [20, 21], '奇点跨表里世界仍只首次死亡；AI只移动世界', () => {
+check('singularity-once', [20, 21, 459, 460], '奇点按日程区分首次发生，AI调用保留同一日程的首次效果', () => {
   for (const invocation of [false, true]) {
     const l = lab('AHR');
     character(l, 'a', invocation ? 'AI' : '男学生').counters.goodwill = 3;
@@ -66,6 +66,26 @@ check('singularity-once', [20, 21], '奇点跨表里世界仍只首次死亡；A
     assert.equal(l.state.protagonistDead, false);
     assert.ok(l.state.flags['world-moved'] || l.state.ex === 1);
   }
+  for (const priorDay of [1, 2]) {
+    const l = lab('AHR');
+    character(l, 'a', 'AI').counters.goodwill = 4;
+    l.state.incidents = [{ loop: 1, day: priorDay, name: '奇点', publicName: '奇点', culprit: 'a' }];
+    l.state.loop = 2;
+    event(l, '奇点');
+    assert.equal(l.state.incidents.length, 2);
+    assert.equal(l.state.protagonistDead, priorDay !== l.state.incidents.at(-1)!.day);
+  }
+  const ai = lab('AHR');
+  character(ai, 'a', 'AI').counters.goodwill = 4;
+  character(ai, 'b', '职员').counters.goodwill = 3;
+  ai.state.setup.incidents = [{ day: 1, name: '奇点', culprit: 'a' }];
+  ability(ai, 'a', 'ai', { incident: '奇点' });
+  assert.equal(ai.state.protagonistDead, false);
+  assert.equal(ai.state.flags['world-moved'], 'yes');
+  assert.equal(ai.state.incidents.length, 0);
+  phase(ai, 'incident');
+  assert.equal(ai.state.protagonistDead, true);
+  assert.equal(ai.state.incidents.length, 1);
 });
 check('cult-thresholds', [18, 177, 178, 457], '教主两次偏移阈值，猎奇杀人仍仅增加2EX', () => {
   for (const [module, name, count, ex] of [
@@ -82,8 +102,8 @@ check('cult-thresholds', [18, 177, 178, 457], '教主两次偏移阈值，猎奇
 });
 check(
   'mastermind-doctor-independent',
-  [47, 53, 55, 56],
-  '医生双方使用次数独立；主谋计数能力不被行动牌禁止',
+  [53, 55, 56],
+  '医生双方使用次数独立，主谋能力限剧作家时点',
   () => {
     const l = lab();
     character(l, 'a', '医生', '主谋', 'school').counters.goodwill = 3;
@@ -97,6 +117,53 @@ check(
     assert.ok(!l.state.pending?.options.some((c) => c.kind === 'ability' && c.ability === 'brain'));
   },
 );
+check('brain-after-block', [47, 217], '行动牌禁止密谋挡住加密谋牌；随后主谋仍能放置一次密谋', () => {
+  const l = lab();
+  character(l, 'a', '男学生', '主谋', 'school');
+  character(l, 'b', '女学生', '平民', 'school');
+  cards(l, [['b', 'block-intrigue'], ['b', 'intrigue+1']]);
+  assert.equal(l.state.characters.b!.counters.intrigue, 0);
+  assert.equal(l.state.phase, 'mastermind-abilities');
+  go(l, 'a', 'brain', { target: 'b' });
+  assert.equal(l.state.characters.b!.counters.intrigue, 1);
+  assert.ok(!l.state.pending?.options.some(c => c.kind === 'ability' && c.ability === 'brain'));
+});
+check('devil-watcher-total', [284, 467], '监视者按实体枚数在最终日判定死亡', () => {
+  for (const final of [false, true]) {
+    for (const despair of [false, true]) {
+      const l = lab('LL');
+      l.state.setup.y = '恶魔的剧本';
+      const c = character(l, 'a', '男学生', '监视者');
+      if (despair) c.counters.despair = 1;
+      else Object.assign(c.counters, { intrigue: 1, hope: 1 });
+      l.state.day = final ? l.state.setup.days : 1;
+      phase(l, 'day-end');
+      const offered = l.state.pending?.options.find(c => c.kind === 'ability' && c.ability === 'devil-watcher');
+      assert.equal(Boolean(offered), final && despair);
+      if (offered) act(l, offered);
+      assert.equal(l.state.protagonistDead, final && despair);
+    }
+  }
+});
+check('mandatory-before-nightmare', [49, 51, 52, 222], '杀人狂同批死亡，之后单独声明梦魇击杀', () => {
+  const l = lab('HSA');
+  character(l, 'a', '男学生', '杀人狂', 'school');
+  character(l, 'b', '女学生', '杀人狂', 'school');
+  character(l, 'c', '医生', '梦魇', 'hospital');
+  character(l, 'd', '职员', '平民', 'hospital');
+  phase(l, 'day-end');
+  const deaths = () => l.state.observations.protagonists.filter(o => o.phase === 'day-end' &&
+    o.type === 'character' && o.data.status === 'dead');
+  const simultaneous = deaths();
+  assert.deepEqual(simultaneous.map(o => o.data.character).sort(), ['a', 'b']);
+  assert.ok(simultaneous[0]!.simultaneousGroup !== undefined);
+  assert.equal(simultaneous[0]!.simultaneousGroup, simultaneous[1]!.simultaneousGroup);
+  go(l, 'c', 'nightmare-kill', { target: 'd' });
+  const last = deaths().at(-1)!;
+  assert.equal(last.data.character, 'd');
+  assert.ok(last.sequence > simultaneous[1]!.sequence);
+  assert.notEqual(last.simultaneousGroup, simultaneous[0]!.simultaneousGroup);
+});
 check('two-goodwill', [59, 62, 63], '同一角色不同友好能力各可用；当阶段新增友好即时开放', () => {
   const l = lab();
   character(l, 'a', '偶像', '平民', 'school').counters.goodwill = 4;

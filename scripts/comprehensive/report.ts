@@ -3,9 +3,9 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { faq, checkSources } from './source-check.js';
 import {
   inherited,
-  nonRuntime,
-  unsupported,
-  manual,
+  disposition,
+  sourceConflicts,
+  statusLabels,
   limits,
 } from '../../tests/comprehensive/faq-policy.js';
 const read = (p: string) => JSON.parse(readFileSync(`products/comprehensive/${p}`, 'utf8'));
@@ -23,37 +23,23 @@ const verification = read('verification.json') as {
 };
 const stress = read('stress.json');
 const engineLog = readFileSync('products/comprehensive/engine-regression.txt', 'utf8');
+const engineResults = new Map(engineLog.split(/\r?\n/).flatMap(line => {
+  const match = /^(ok|not ok) \d+ - (.+?)(?: # (SKIP|TODO)\b.*)?$/.exec(line);
+  return match ? [[match[2]!, match[1] === 'ok' && !match[3]] as const] : [];
+}));
 const source = checkSources();
 const escape = (s: unknown) =>
   String(s ?? '').replace(
     /[&<>"']/g,
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!,
   );
-const aliases: Record<string, string> = {
-  passed: '关联断言通过',
-  partial: '部分覆盖',
-  nonruntime: '非引擎问答',
-  unsupported: '不支持的特规',
-  manual: '待人类验收',
-  failed: '测试失败',
-  missing: '未关联用例',
-};
+const aliases: Record<string, string> = statusLabels;
 const rows = faq.map((q, i) => {
   const links = results.filter((r) => r.faq.includes(i));
   const old = inherited.filter((r) => r.faq.includes(i));
-  for (const t of old)
-    assert.ok(engineLog.includes(`# Subtest: ${t.test}`), `Missing inherited test ${t.test}`);
-  let status = links.length || old.length ? 'passed' : 'missing';
-  if (nonRuntime.includes(i)) status = 'nonruntime';
-  if (unsupported.includes(i)) status = 'unsupported';
-  if (manual.includes(i)) status = 'manual';
-  if (limits[i] && status === 'passed') status = 'partial';
-  if (
-    links.some((t) => t.status === 'failed') ||
-    (old.length &&
-      !verification.checks.some((c) => c.name === 'engine-regression' && c.status === 'passed'))
-  )
-    status = 'failed';
+  const status = disposition(i, Boolean(links.length || old.length),
+    links.some((t) => t.status !== 'passed') ||
+    old.some(t => engineResults.get(t.test) !== true));
   return {
     ...q,
     index: i,
@@ -61,9 +47,9 @@ const rows = faq.map((q, i) => {
     cases: links.map((r) => r.id),
     inherited: old.map((t) => t.test),
     note:
-      limits[i] ??
+      sourceConflicts[i] ?? limits[i] ??
       (status === 'unsupported'
-        ? '严格契约拒绝任意自定义特殊规则；未实现文本规则解释器。'
+        ? '公开特规文字可以展示，正向内核没有任意文本规则执行入口。'
         : status === 'nonruntime'
           ? '已核对本地问答及出处；属于开局约定、资料、实体组件或趣味说明。未验证外部群号、密码、购物或现行服务。'
           : '通过所关联用例的明确断言；不等于穷举该问答的所有合法剧本与状态。'),
@@ -135,7 +121,7 @@ const stats = [
 const html = `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>规则与FAQ综合验收</title><style>
 :root{font-family:system-ui,"Microsoft YaHei",sans-serif;color:#25313b;background:#f4f6f8;line-height:1.65}body{margin:0}main{max-width:1340px;margin:auto;padding:42px 28px}h1{font-size:32px;margin:0}h2{margin-top:36px;font-size:22px}p{max-width:1100px}a{color:#235a9b}small{color:#62717e}.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}.stat,section{background:#fff;border:1px solid #dce2e6;border-radius:10px;padding:18px}.stat b{display:block;font-size:25px}.notice{border-left:4px solid #c18b32;padding:12px 18px;background:#fff8e6}.toolbar{position:sticky;top:0;background:#f4f6f8;padding:12px 0;display:flex;gap:12px;z-index:2}input,select{padding:10px;border:1px solid #bcc8d0;border-radius:6px;font:inherit}input{flex:1}table{border-collapse:collapse;width:100%;background:#fff}th,td{text-align:left;vertical-align:top;border-bottom:1px solid #dce2e6;padding:12px}th{background:#e8edf2}code{background:#eef2f5;padding:2px 5px;overflow-wrap:anywhere}details{margin:7px 0}summary{cursor:pointer}.tag{display:inline-block;border-radius:12px;padding:2px 9px;background:#e3f0e7;white-space:nowrap;font-size:13px}.partial,.manual,.unsupported{background:#fff0ce}.failed{background:#f9dcdc}.nonruntime{background:#e8edf2}.answer{white-space:pre-wrap}.faq-meta{font-size:13px;color:#62717e}.count{padding:10px}#faq td:first-child{width:110px}#faq td:last-child{width:30%}@media(max-width:800px){main{padding:24px 12px}.stats{grid-template-columns:repeat(2,1fr)}.toolbar{flex-wrap:wrap}th,td{padding:8px}#faq td:last-child{width:auto}table{font-size:14px}}
 </style><main><small>TRAGEDY LOOP · 综合测试证据 · ${escape(verification.completedAt)}</small><h1>复合规则、特殊角色与全量 FAQ</h1><p>本次按当前只读 facts 快照测试。规则断言、完整对局重放、角色组合压力、公开视角与 UI 联调分别记录；所有结果可以用 <code>pnpm check:comprehensive</code> 重跑。</p><div class="stats">${stats.map(([k, v]) => `<div class="stat"><small>${k}</small><b>${v}</b></div>`).join('')}</div>
-<p class="notice"><b>人类验收：待进行。</b>479 条问答全部核对来源并有处理结论，不能表述为“479 条规则语义全部通过”。任意文本特规仍不支持；讨论阶段角色摆放／显示时点待确认；部分 FAQ 仅覆盖关联边界。候选资料标注“待核定”的原始权威状态保留，不由测试结果提升。</p>
+<p class="notice"><b>人类验收待进行。</b>逐条结论区分了可运行断言、来源分歧、文本特规与桌面问答。资料保留原始权威标记。<a href="../engine/faq-engine-comparison.html">查看正向求解器逐条 FAQ 对照</a>。</p>
 <h2>验证范围与复现</h2><section><p>定向测试使用隔离状态构造规则边界，其中部分角色身份组合并非完整合法剧本。64 局来自八模组有效剧本，每个剧本四个种子、两种策略，重新执行全部输入并比较状态及公开投影；这是确定性与流程证据，不能代替独立规则断言。6,993 个角色组合覆盖 14 个规则配置，测试能力流程的健壮性；没有声称穷举所有合法组合。</p><p>FAQ 映射由固定 ID 和内容哈希保护，顺序、内容或来源发生变化即失败。来源检查对全部实体问答和引用快照计算哈希，核对本轮开始／结束一致；不修改 facts、archive。编号使用固定的 <b>零起始索引</b>，另列永久 ID。</p><p>原有 1,140 个回放检查点经受限迁移核对：首次未登场保密只允许主人公投影的角色列表变化；虚幻世界修复只允许内容摘要变化，其他权威状态及视图必须一致。证据：<a href="projection-migration.json">投影迁移</a>、<a href="content-migration.json">内容摘要迁移</a>。未使用直接重录结果的方式接受任意差异。</p><p><a href="cases.json">定向断言结果</a> · <a href="stress.json">压力测试</a> · <a href="faq-results.json">逐条FAQ JSON</a> · <a href="verification.json">命令及源码哈希</a> · <a href="sources.json">只读来源校验</a></p></section>
 <table><thead><tr><th>检查</th><th>结果</th><th>耗时</th><th>证据</th></tr></thead><tbody>${verification.checks.map((c) => `<tr><td>${escape(c.name)}</td><td>${escape(c.status)}</td><td>${Math.round(c.ms / 1000)} 秒</td><td><a href="${escape(c.log)}">日志</a></td></tr>`).join('')}</tbody></table>
 <h2>修复与回归</h2><table><thead><tr><th>交互</th><th>发现的问题</th><th>回归用例</th></tr></thead><tbody>${defects.map(([t, p, id]) => `<tr><td>${t}</td><td>${p}</td><td><a href="#case-${id}">${id}</a></td></tr>`).join('')}</tbody></table>

@@ -45,6 +45,7 @@ await run('engine-regression', [tsx, '--test', ...tests('tests/engine')]);
 await run('rules-types', [tsc, '-p', 'tests/rules/tsconfig.json']);
 await run('rules-regression', [tsx, '--test', ...tests('tests/rules')]);
 await run('targeted-log', [tsx, 'scripts/comprehensive/run.ts']);
+await run('faq-comparison', [tsx, 'scripts/engine/compare-faq.mjs']);
 await run('stress-log', [tsx, 'scripts/comprehensive/stress.ts']);
 await run('web-build', [vite, 'build', '--config', 'apps/web/vite.config.ts', 'apps/web']);
 await run('web-types', [tsc, '-p', 'apps/web/tsconfig.json']);

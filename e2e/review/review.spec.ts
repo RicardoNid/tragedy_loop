@@ -27,6 +27,9 @@ test('reload and repeated official FS creation do not open browser dialogs or ex
 test('human review: board, protagonist controls, hidden cards, history, export and real victory', async ({
   page,
 }) => {
+  // This real three-day public trajectory requires several minutes to finish
+  // its complete joint conclusions; keep the completion assertions below.
+  test.setTimeout(900000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(process.env.REVIEW_FILE_UI ?? '/');
@@ -93,6 +96,9 @@ test('human review: board, protagonist controls, hidden cards, history, export a
     await expect(page.getByRole('status').first()).toHaveText('');
   }
   await expect(page.locator('.result')).toHaveText('主人公 1、主人公 2、主人公 3获胜 · 对局结束');
+  const solver4 = page.getByRole('region', { name: '求解器4解空间', exact: true });
+  await expect(solver4.getByRole('table')).toHaveCount(3, { timeout: 30000 });
+  await expect(solver4.locator('[aria-live]')).toContainText(/已更新|持续求解中/);
   expect(errors).toEqual([]);
 });
 

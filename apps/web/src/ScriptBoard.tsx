@@ -9,8 +9,8 @@ export function ScriptBoard({ view }: { view: MastermindReviewView }) {
       <dl className="rule-list">
         <dt>规则 Y</dt>
         <dd>{secret.y}</dd>
-        <dt>规则 X</dt>
-        <dd>{secret.x.join('、')}</dd>
+        <dt>{secret.x.length === 1 ? '规则 X' : '规则 X（采用两条）'}</dt>
+        <dd>{secret.x.map(rule => <div key={rule}>{rule}</div>)}</dd>
         {secret.alternateY && (
           <>
             <dt>备用规则 Y</dt>

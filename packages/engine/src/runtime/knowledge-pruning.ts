@@ -13,6 +13,8 @@ import { distinctCounterPair } from './knowledge-pair.js';
 import { publicCondition, publicNumber, type PublicContext } from './knowledge-conditions.js';
 
 import { hasVirtualArea, traits } from './knowledge-traits.js';
+import { effectInference, inferenceSource, type NativeEffectInferenceRule } from './knowledge-inference.js';
+import { sourceRuleId } from './source-rules.js';
 
 /** Ordinary voluntary card effects require a public declaration. Delayed and
  * reactive consequences have their own timing and may outlive the declaration. */
@@ -155,16 +157,19 @@ export class PruningCatalog {
         .map((c) => c.id),
     );
     const puppet = !!pack.plots['傀儡之线'] || Object.values(pack.identities).some((i) => i.puppet);
-    const abilities = (list: Ability[]) => list.flatMap((a) => compile(a.steps, a.timing, a));
-    for (const { owner, ability } of pack.moduleAbilities)
-      this.modules.set(owner, [...(this.modules.get(owner) ?? []), ...abilities([ability])]);
+    const bind = (sources: EffectSource[], id: string) => sources.map(s => ({ ...s, sourceRules: [id] }));
+    const abilities = (list: Ability[], kind: 'identity' | 'plot' | 'character', owner: string) =>
+      list.flatMap((a, i) => bind(compile(a.steps, a.timing, a), sourceRuleId(kind, owner, `/abilities/${i}`)));
+    for (const [i, { owner, ability }] of pack.moduleAbilities.entries())
+      this.modules.set(owner, [...(this.modules.get(owner) ?? []),
+        ...bind(compile(ability.steps, ability.timing, ability), sourceRuleId('module', owner, `/moduleAbilities/${i}`))]);
     for (const [name, d] of Object.entries(pack.identities))
-      this.identities.set(name, abilities(d.abilities));
+      this.identities.set(name, abilities(d.abilities, 'identity', name));
     for (const [name, d] of Object.entries(pack.plots))
-      this.rules.set(name, abilities(d.abilities));
+      this.rules.set(name, abilities(d.abilities, 'plot', name));
     for (const c of roster) {
       const list = pack.characters[c.character]?.abilities ?? [];
-      const sources = abilities(list);
+      const sources = abilities(list, 'character', c.character);
       // Engine can let the mastermind use these goodwill abilities; higher-being has a special threshold.
       const alternate = pack.characters[c.character]?.mastermindGoodwill;
       if (puppet || alternate)
@@ -174,22 +179,26 @@ export class PruningCatalog {
             (puppet || !alternate?.ability || alternate.ability === a.id),
         ))
           sources.push(
-            ...compile(
+            ...bind(compile(
               a.steps,
               'mastermind-abilities',
               alternate?.overrideThreshold !== undefined
                 ? { ...a, threshold: alternate.overrideThreshold }
                 : a,
-            ),
+            ), sourceRuleId('character', c.character, `/abilities/${list.indexOf(a)}`)),
           );
       if (pack.characters[c.character]?.mandatoryFirstMastermindAbility && list[0])
         sources.push(
-          ...compile(list[0].steps, 'mastermind-abilities', { ...list[0], mandatory: true }),
+          ...bind(compile(list[0].steps, 'mastermind-abilities', { ...list[0], mandatory: true }),
+            sourceRuleId('character', c.character, '/abilities/0')),
         );
       this.cards.set(c.id, sources);
     }
     for (const [name, steps] of incidentSteps) {
-      this.events.set(name, compile(steps, 'incident'));
+      this.events.set(name, [
+        ...bind(compile(pack.incidents[name]!.steps, 'incident'), sourceRuleId('incident', name, '/steps')),
+        ...bind(compile(pack.incidents[name]!.afterIncidentSteps ?? [], 'incident'), sourceRuleId('incident', name, '/afterIncidentSteps')),
+      ]);
       const pair = distinctCounterPair(steps);
       if (pair) this.pairPrograms.set(name, pair);
     }
@@ -204,24 +213,29 @@ export class PruningCatalog {
         e.op === 'invoke-goodwill'
           ? roster.flatMap((c) =>
               (pack.characters[c.character]?.abilities ?? [])
-                .filter((a) => a.threshold !== undefined)
-                .map((a) => a.steps),
+                .flatMap((a, i) => a.threshold !== undefined
+                  ? [{ steps: a.steps, id: sourceRuleId('character', c.character, `/abilities/${i}`) }] : []),
             )
           : (e.name.startsWith('$')
               ? e.name === '$incident' && source.ability?.id === 'ai'
                 ? opening.incidents.map((i) => i.name)
                 : Object.keys(pack.incidents)
               : [e.name]
-            ).flatMap((n) => (incidentSteps.has(n) ? [incidentSteps.get(n)!] : []));
+            ).flatMap((n) => (incidentSteps.has(n)
+              ? [{ steps: incidentSteps.get(n)!, id: sourceRuleId('incident', n, '/declaration') }] : []));
       if (!lists.length) return [source];
-      return lists.flatMap((steps) =>
-        compile(steps, at).flatMap((child) => indirectOutputs(child, next)),
+      return lists.flatMap(({ steps, id }) =>
+        bind(compile(steps, at), id).flatMap((child) => indirectOutputs(child, next)),
       );
     };
     for (const table of [this.rules, this.cards, this.events, this.identities, this.modules])
       for (const sources of table.values())
         for (const source of sources)
-          if (source.invocation) this.indirect.set(source, indirectOutputs(source, new Set()));
+          if (source.invocation) {
+            const outputs = indirectOutputs(source, new Set());
+            this.indirect.set(source, outputs);
+            source.sourceRules = [...new Set([...(source.sourceRules ?? []), ...outputs.flatMap(o => o.sourceRules ?? [])])];
+          }
     for (const [owner, sources] of this.cards) {
       const ambient = sources.filter((s) => !this.requiresDeclaration(s));
       if (ambient.length) this.ambientCards.set(owner, ambient);
@@ -397,13 +411,13 @@ function reaches(source: EffectSource, change: VisibleChange, context: PublicCon
   const id = change.target;
   const { owner } = context;
   const phase = context.clock.phase;
-  const area =
+  const area = context.effectiveArea ?? (
     context.virtualArea ||
     source.choices.has('areaMode') ||
     (!source.safeSnapshot &&
       !(phase === 'incident' && source.target === '$self.area' && !source.ability))
       ? undefined
-      : context.characters.get(owner ?? '')?.area;
+      : context.characters.get(owner ?? '')?.area);
   const board = BOARDS.includes(id as (typeof BOARDS)[number]);
   const to = source.destination;
   if (to && change.destination) {
@@ -445,6 +459,7 @@ export const gateLabels = {
   alive: '需要存活的发动者在可用快照中没有确定死亡或离场',
   goodwill: '已知有效友好达到能力门槛',
   selector: '把观察目标绑定到选择器后，公开选择条件没有被证伪',
+  participation: '目标在该次结算时满足原生选择器的存活／死亡状态，未登场不等于死亡',
   calendar: '至少存在一个与事件日期、发生记录及到期日相容的安排时点',
 } as const;
 type Gate = keyof typeof gateLabels;
@@ -454,33 +469,9 @@ interface EvidenceWindow {
   endEntry?: Pick<PublicContext, 'characters' | 'boards'>;
   occurrence: ReadonlyMap<string, boolean>;
 }
-const plans = new WeakMap<EffectSource, readonly Gate[]>();
 /** Compile once per immutable catalog source. Only these gates run for that source. */
 export function necessaryConditions(s: EffectSource): readonly Gate[] {
-  const cached = plans.get(s);
-  if (cached) return cached;
-  const plan: Gate[] = [];
-  if (s.target && !s.detached) plan.push('reach');
-  if (directDeathEffect(s)) plan.push('death');
-  if (s.amount !== undefined && s.safeSnapshot && !s.detached && s.ability) plan.push('amount');
-  if (
-    s.entryStep &&
-    !s.detached &&
-    s.ability?.mandatory &&
-    (s.timing === 'day-end' || s.timing === 'loop-end')
-  )
-    plan.push('entry');
-  if (s.conditions.length) plan.push('condition');
-  if (!s.detached) {
-    if (s.ability && !['loop-end', 'incident-completed', 'death'].includes(s.ability.timing))
-      plan.push('alive');
-    if (s.ability?.threshold !== undefined) plan.push('goodwill');
-    const selector = s.choices.get((s.target ?? '').slice(1));
-    if (selector && !Array.isArray(selector) && selector.where !== undefined) plan.push('selector');
-  }
-  if (s.delay?.day !== undefined) plan.push('calendar');
-  plans.set(s, Object.freeze(plan));
-  return plan;
+  return effectInference(s).premises.map(p => p.kind);
 }
 /** Undefined means admissible as a local explanation, never a complete witness. */
 export function rejectedCondition(
@@ -490,8 +481,21 @@ export function rejectedCondition(
   window: EvidenceWindow,
   eventDay?: number,
 ): Gate | undefined {
-  for (const gate of necessaryConditions(source)) {
-    switch (gate) {
+  return executeEffectInference(effectInference(source), change, context, window, eventDay);
+}
+/** All exclusion premises come from the executable structure. No game identity
+ * or character names are interpreted here. */
+export function executeEffectInference(
+  rule: NativeEffectInferenceRule,
+  change: VisibleChange,
+  context: PublicContext,
+  window: EvidenceWindow,
+  eventDay?: number,
+): Gate | undefined {
+  const source = inferenceSource(rule);
+  for (const premise of rule.premises) {
+    const gate = premise.kind;
+    switch (premise.kind) {
       case 'reach':
         if (!reaches(source, change, context)) return gate;
         break;
@@ -511,7 +515,7 @@ export function rejectedCondition(
         )
           break;
         const cap = BOARDS.includes(change.target as (typeof BOARDS)[number]) ? 3 : Infinity;
-        if (Math.min(cap, Math.max(0, change.before + source.amount!)) !== change.after)
+        if (Math.min(cap, Math.max(0, change.before + premise.amount)) !== change.after)
           return gate;
         break;
       }
@@ -519,12 +523,24 @@ export function rejectedCondition(
         if (window.endEntry) context = { ...context, ...window.endEntry, staticOnly: false };
         break;
       case 'condition':
-        if (source.conditions.some((c) => publicCondition(c, context) === false)) return gate;
+        if (premise.conditions.some((c) => publicCondition(c, context) === false)) return gate;
         break;
       case 'alive': {
         const actor = context.characters.get(context.owner ?? '');
+        // Arrival is a lifecycle operation, never an unreported intermediate
+        // step of a normal ability. Even a multi-step ability cannot start with
+        // an absent owner. Detached historical activations have no alive gate.
+        if (actor?.status === 'absent') return gate;
         if (!context.staticOnly && actor && actor.status !== 'alive' &&
             !(actor.status === 'dead' && context.clock.phase === 'mastermind-abilities' && context.pack.identities['鬼魂'])) return gate;
+        break;
+      }
+      case 'participation': {
+        if (BOARDS.includes(change.target as (typeof BOARDS)[number])) break;
+        const actor = context.characters.get(change.target);
+        if (!actor) break;
+        if (actor.status === 'absent') return gate;
+        if (!context.staticOnly && actor.status !== (premise.selector === 'dead' ? 'dead' : 'alive')) return gate;
         break;
       }
       case 'goodwill': {
@@ -533,13 +549,12 @@ export function rejectedCondition(
         const meter = goodwillCounter(context.pack.module, context.ex ?? 0,
           context.clock.phase === 'mastermind-abilities' ? 'mastermind' : 'protagonist',source.ability!.id);
         const n = publicNumber({ counter: meter, target: '$self' }, context);
-        if (n !== undefined && n < source.ability!.threshold!) return gate;
+        if (n !== undefined && n < premise.threshold) return gate;
         break;
       }
       case 'selector': {
-        const selector = source.choices.get((source.target ?? '').slice(1)) as Selector;
         if (
-          publicCondition(selector.where, {
+          publicCondition(premise.condition, {
             ...context,
             bindings: { ...context.bindings, it: change.target },
           }) === false

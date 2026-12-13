@@ -89,7 +89,6 @@ for (const module of ['FS', 'BTX'] as const)
       const verify = panel.getByRole('button', { name: '核验联合历史' });
       if (await verify.isVisible()) await verify.click();
       await expect(panel.locator('[aria-live]')).toContainText('候选取值验证完成', { timeout: 20000 });
-      await expect(page.getByRole('region', {name:'解空间3',exact:true})).toContainText('联合关系及证据');
       for (const name of ['解空间']) {
         const relations = page.getByRole('region', { name, exact: true }).getByLabel('逻辑关系', {exact:true});
         await expect(relations.getByRole('heading', {name:'解空间逻辑关系'})).toBeVisible();
@@ -158,11 +157,7 @@ test('unified solver tables remain docked and revision-safe', async ({ page }) =
       .getByRole('table', { name: '角色 × 初始身份', exact: true })
       .locator('.candidate-certain'),
   ).toHaveCount(0);
-  const second = page.getByRole('region', { name: '解空间3', exact: true });
-  await expect(second.getByRole('table')).toHaveCount(4);
-  await expect(second.getByRole('table', { name: '规则' })).toContainText('复仇的火种');
-  const sidebar = page.getByLabel('求解器对照', { exact: true });
-  await expect(second).toContainText('完整配置 0');
+  const sidebar = page.getByLabel('求解器1与求解器4', { exact: true });
   for (const solver of [panel]) {
     const comparison = solver.getByRole('region', {name:'求解次数对比'});
     await expect(comparison).toContainText(/穷举基准.*[0-9]/);
@@ -174,7 +169,6 @@ test('unified solver tables remain docked and revision-safe', async ({ page }) =
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   expect(await sidebar.boundingBox()).toEqual(before);
   expect(await panel.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true);
-  expect(await second.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true);
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.getByRole('button', { name: '上一步', exact: true }).click();
   await expect(panel.getByRole('table')).toHaveCount(0);
@@ -259,7 +253,7 @@ test('mobile solution space remains readable without horizontal overflow', async
     el.scrollLeft = el.scrollWidth;
   });
   await expect(matrix.getByRole('rowheader', { name: '女学生', exact: true })).toBeVisible();
-  const dock = await page.getByLabel('求解器对照', { exact: true }).boundingBox();
+  const dock = await page.getByLabel('求解器1与求解器4', { exact: true }).boundingBox();
   expect(dock!.x).toBeGreaterThan(190);
   expect(dock!.x + dock!.width).toBeLessThanOrEqual(390);
   await matrix.evaluate((el) => {
@@ -322,5 +316,4 @@ test('BTX solution space stays mounted across mastermind operations and seat swi
   await page.getByRole('button', { name: '剧作家', exact: true }).click();
   await ready();
   await expect(knowledge).toBeVisible();
-  await expect(page.getByRole('region', { name: '解空间3', exact: true })).toBeVisible();
 });

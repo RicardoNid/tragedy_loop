@@ -14,8 +14,8 @@ import {
   reviewProfiles,
   type Session,
 } from './review-game.js';
-import {solution3} from './solution3.js';
 import { knowledgeService } from './knowledge.js';
+import { solver4Service } from './solver4-service.js';
 import type { Command, GameSetup, Protagonist } from '../../../packages/contracts/src/game.js';
 export { reviewSetup, btxReviewSetup };
 const seats = ['p0', 'p1', 'p2'];
@@ -24,16 +24,12 @@ export function buildReviewServer() {
   const app = Fastify({ bodyLimit: 128 * 1024 });
   const games = new Map<string, Session>();
   const knowledge = knowledgeService();
-  app.get<{Params:{id:string};Querystring:{through:string;details?:string}}>('/api/games/:id/solution3',async(req,reply)=>{
-    const game=games.get(req.params.id);
-    if(!game)return reply.code(404).send({message:'对局不存在。'});
-    try{return solution3(game,Number(req.query.through),req.query.details==='1');}
-    catch(error){return reply.code(400).send({message:String(error)});}
-  });
-  app.get<{ Params: { id: string } }>('/api/games/:id/public-opening', async (req, reply) => {
+  const solver4 = solver4Service();
+  app.get<{ Params: { id: string } }>('/api/games/:id/solver4', async (req, reply) => {
     const game = games.get(req.params.id);
-    return game ? game.host.publicOpening() : reply.code(404).send({ message: '对局不存在。' });
+    return game ? solver4.get(req.params.id, solverInputs(game).solver4) : reply.code(404).send({ message: '对局不存在。' });
   });
+  app.addHook('onClose', async () => solver4.close());
   app.get<{ Params: { id: string } }>('/api/games/:id/mastermind/solver-inputs', async (req, reply) => {
     const game = games.get(req.params.id);
     return game ? solverInputs(game) : reply.code(404).send({ message: '对局不存在。' });
@@ -63,7 +59,7 @@ export function buildReviewServer() {
     try {
       const body = req.body as { setup?: GameSetup; profile?: string } | null;
       if (body?.profile && !Object.hasOwn(reviewProfiles, body.profile))
-        return reply.code(400).send({ message: '测试配置支持 FS、BTX、MC 和 MZ。' });
+        return reply.code(400).send({ message: '未知的测试对局配置。' });
       const setup = body?.setup ?? reviewProfiles[(body?.profile ?? 'FS') as keyof typeof reviewProfiles];
       const result = openGame(setup);
       if (result.status !== 'ready')
@@ -104,7 +100,7 @@ export function buildReviewServer() {
         return req.params.seat === 'mastermind' ? inspectMastermind(game) : port.view();
       const result = port.submit(req.body);
       if (result.status === 'rejected')
-        return reply.code(409).send({ message: `操作未提交：${result.reason}`, view: port.view() });
+        return reply.code(409).send({ message: result.reason === 'ability-already-used' ? '该能力本轮已经使用过了。' : `操作未提交：${result.reason}`, view: port.view() });
       return req.params.seat === 'mastermind' ? inspectMastermind(game) : result.view;
     },
   });

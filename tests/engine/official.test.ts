@@ -3,6 +3,7 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { fixtures, verify, checkpoint, hash, type History } from './official-harness.js';
+import { reviewedProtocolHistories, type OfficialProtocolManifest } from './official-protocol-migration.js';
 import { compileOfficial } from '../../packages/content/src/official/compile.js';
 import { replay, runBatch } from '../../packages/engine/src/runtime/replay.js';
 const histories = JSON.parse(
@@ -50,7 +51,9 @@ test('official fixtures and reviewed histories are pinned, with both outcomes fo
     for (const h of hs) assert.deepEqual(h.setup, f.setup);
   }
 });
-for (const h of histories)
+const protocol = JSON.parse(readFileSync(new URL(
+  '../../products/engine/official-protocol/manifest.json', import.meta.url), 'utf8')) as OfficialProtocolManifest;
+for (const h of reviewedProtocolHistories(histories, protocol))
   test(`${h.scenario} official full game → ${h.winner}: exact replay, persisted resume, retry and batch`, () => {
     for (const budget of [1, 7, 10000]) verify(h, budget, true);
     const pack = compileOfficial(h.setup.module, h.setup.anniversary);

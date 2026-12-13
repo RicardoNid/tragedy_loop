@@ -1,3 +1,6 @@
+import { copyStateValue, filterStateKeys } from './state-copy.js';
+import { isImmutableData } from './immutable-data.js';
+import type { Settlement } from './settlement.js';
 import type {
   Actor,
   Area,
@@ -77,6 +80,10 @@ export interface IncidentBehavior {
   thresholdMultiplier?: number;
 }
 export interface CharacterTraits {
+  /** Configuration declarations. These are not phase abilities or effects. */
+  construction?: CharacterConstruction;
+  /** Always-effective identity; the configured identity is retained for replacement/reveal rules. */
+  fixedIdentity?: string;
   incident?: IncidentBehavior;
   loopShrineIntrigue?: true;
   mastermindGoodwill?: { ability?: string; minimum: number; overrideThreshold?: number };
@@ -85,6 +92,17 @@ export interface CharacterTraits {
   abilityArea?: AbilityAreaRule;
   incidentAreaFromBase?: IncidentAreaMode;
   protects?: { characters: string[]; selectedTargetFlag: string };
+}
+export interface CharacterConstruction {
+  allocation?: 'copy-other' | 'outside-selected-pool';
+  forbiddenIdentities?: string[];
+  singleFaceOnly?: boolean;
+  replacementOnly?: boolean;
+  initialArea?: 'any-board';
+  arrival?: { parameter: 'enterDay' | 'enterLoop'; maximum: 'days' | 'loops';
+    timing: 'day-start' | 'loop-start'; absentAtPreparation: boolean };
+  parameter?: { key: 'x'; minimum: number; maximum?: number };
+  replacement?: { character: string; idSuffix: string; area: Area; paranoiaLimit: number };
 }
 export interface IdentityTraits {
   /** Script construction, not an activation-time effect. Paired identities are exempt. */
@@ -95,11 +113,19 @@ export interface IdentityTraits {
   partnerReaction?: { survivor: string; paranoia: number };
   baseIncidentArea?: IncidentAreaMode;
   sameAreaIncidentTrigger?: Condition;
+  /** Mandatory incident qualification; $self owns the ability, $target is
+   * the prospective culprit. Area selection follows Character.abilityArea. */
+  sameAreaIncidentSuppression?: Condition;
 }
 export interface RulePack {
   setupRules: {
     xSlots: 1 | 2;
     optionalQuota: string;
+    civilian?: string;
+    anniversaryConversion?: { from: string; to: string };
+    requirements?: { plot: string; character?: string; incident?: string; alternateY?: boolean }[];
+    extraIdentity?: { plot: string; unlessIdentity: string; choices: string[] }[];
+    oppositeAttributes?: { plot: string; identities: [string, string]; groups: [string[], string[]]; except: string[] }[];
     attribute?: { plot: string; identity: string; attribute: string; except: string };
     attributes?: { plot: string; identities: string[]; attribute: string; except: string }[];
   };
@@ -260,12 +286,17 @@ export interface Frame {
   incident?: string;
   occurrence?: boolean;
   nestedIncident?: boolean;
+  /** Transform the current position at each step, preserving the mode chosen for the event. */
+  incidentAreaModes?: Record<string, IncidentAreaMode[]>;
+  /** Saved frames from earlier versions stored absolute boards. */
   incidentAreas?: Record<string, Area>;
   /** Mandatory cleanup can run after a latched loop end. */
   cleanup: boolean;
   awaiting?: string[];
 }
 export interface BatchWork {
+  /** Effects already published; completion and reaction sources remain due. */
+  settled?: Settlement;
   frames: Frame[];
   snapshot: ResolutionSnapshot;
 }
@@ -275,6 +306,12 @@ export interface ResolutionSnapshot {
   ex: number;
 }
 export interface EngineState {
+  /** Public projection held while the mastermind resolves a phase privately. */
+  announcementHold?: {
+    snapshot: Pick<EngineState, 'characters' | 'boards' | 'ex' | 'curses' | 'll' | 'appeared' | 'publicTerritory' | 'cards' | 'placements'>;
+    publicLength: number;
+    protagonistLength: number;
+  };
   schema: 1;
   ruleDigest: string;
   setup: GameSetup;
@@ -288,7 +325,7 @@ export interface EngineState {
   boards: Record<Board, number>;
   ex: number;
   cards: Card[];
-  placements: { card: string; target: string }[];
+  placements: { card: string; target: string; owner?: Actor }[];
   failed: boolean;
   protagonistDead: boolean;
   endRequested: boolean;
@@ -331,23 +368,35 @@ export interface Diagnostic {
   message: string;
 }
 export type Environment = Record<string, string>;
-export const clone = <T>(value: T): T => structuredClone(value);
+export const clone = copyStateValue;
 /** Internal working copy. Completed log entries are read-only; each branch owns its arrays. */
 export function forkWorkingState(state: EngineState): EngineState {
-  const { observations, choices, receipts, audit, ...current } = state;
-  return {
-    ...clone(current),
-    observations: {
-      public: observations.public.slice(),
-      protagonists: observations.protagonists.slice(),
-      mastermind: observations.mastermind.slice(),
-    },
-    choices: choices.slice(),
-    receipts: { ...receipts },
-    audit: audit.slice(),
+  // Copy stored fields without evaluating them. Object rest/spread would read
+  // every root field and select unrelated retained serials, queues and flags.
+  const result = clone(filterStateKeys(state as unknown as Record<string, unknown>,
+    key => !['observations', 'choices', 'receipts', 'audit'].includes(key))) as unknown as EngineState;
+  result.observations = {
+    public: state.observations.public.slice(),
+    protagonists: state.observations.protagonists.slice(),
+    mastermind: state.observations.mastermind.slice(),
   };
+  result.choices = state.choices.slice();
+  result.receipts = { ...state.receipts };
+  result.audit = state.audit.slice();
+  return result;
 }
+const immutableCanonical = new WeakMap<object, string>();
 export function canonical(value: unknown): string {
+  if (value !== null && typeof value === 'object' && isImmutableData(value)) {
+    const cached = immutableCanonical.get(value);
+    if (cached !== undefined) return cached;
+    const encoded = canonicalBody(value);
+    immutableCanonical.set(value, encoded);
+    return encoded;
+  }
+  return canonicalBody(value);
+}
+function canonicalBody(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
   if (value !== null && typeof value === 'object')
     return `{${Object.entries(value)

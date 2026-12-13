@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "catalog": {
     "file": "facts/data/catalog.json",
-    "sha256": "93fcfe4e9e9fbb733abc2a1ab4d58a0dbe7446625aa9f9e6756e1bac24f17c18"
+    "sha256": "5f30ffa05fa349c5d016a08caf863efbb3bb5811171db548f5b8b863f739d9ab"
   },
   "meaning": "Local catalog inventory, not proof of official completeness or legal cross-module combinations. Scope must not filter unsupported possibilities as impossible.",
   "anniversary": {
@@ -3495,7 +3495,7 @@
       "included": true,
       "status": "catalogued-not-translated",
       "file": "facts/data/rules/4ccfefbd4e7a33e6.json",
-      "sha256": "ab4d1c22d0e5d632e4d14f5537ec01c6fdb97183f30d987b0c10acc934ecaf6d"
+      "sha256": "10bb066aede26bc5dfa9ddb65c708c82398937628dc0fe664d082e8db99155cf"
     },
     {
       "id": "1f8cc331344933ed",
@@ -3528,7 +3528,7 @@
       "included": true,
       "status": "catalogued-not-translated",
       "file": "facts/data/rules/0b496a30dc97c633.json",
-      "sha256": "c4918c173f48c0787430d6a4acc2d7a41d0a81bcb9d6aa9cef24cc35e44002cc"
+      "sha256": "e4e6947652c4e169eabbd7562690841a01e03fc8a08f0bf81b72253ac6afd0a3"
     },
     {
       "id": "8ff617a0561ece90",
@@ -3616,7 +3616,7 @@
       "included": true,
       "status": "catalogued-not-translated",
       "file": "facts/data/identities/7024076fc96e0d67.json",
-      "sha256": "6bb77d724cb1bc9832542849a5f38c71fd0f9acc4f0e50d6198ee3f70adcde57"
+      "sha256": "c24c1be682113caf3e36c6fd4db80244ec8963e387bba31512ec7f78b8470c3a"
     },
     {
       "id": "d19696a77038945c",
@@ -5673,7 +5673,7 @@
       "included": true,
       "status": "catalogued-not-translated",
       "file": "facts/data/identities/aee9aac783d87d48.json",
-      "sha256": "53b4647a1606557d22fd755d01771b0d6a519848f9159270df74601e6707c470"
+      "sha256": "66d5682f355376223d20f2c4bf2ae09ab91c7a01460c0c34c37ffa5a82e70bcf"
     },
     {
       "id": "85dc6210150bb5c4",

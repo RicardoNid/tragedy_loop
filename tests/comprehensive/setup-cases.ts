@@ -101,8 +101,9 @@ check(
     assert.ok(validateSetup(l.pack, l.state.setup).some((d) => d.code === 'missing-x'));
     character(l, 'a', '临时工？');
     assert.ok(validateSetup(l.pack, l.state.setup).some((d) => d.code === 'invalid-setup-card'));
-    character(l, 'a', '临时工', '强迫症');
-    assert.ok(validateSetup(l.pack, l.state.setup).some((d) => d.code === 'required-culprit'));
+    const mz = lab('MZ');
+    character(mz, 'a', '临时工', '强迫症');
+    assert.ok(validateSetup(mz.pack, mz.state.setup).some((d) => d.code === 'required-culprit'));
     character(l, 'a', '临时工', '关键人物');
     l.state.setup.y = '和我签订契约吧！';
     assert.ok(validateSetup(l.pack, l.state.setup).some((d) => d.code === 'required-attribute'));

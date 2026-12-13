@@ -1,0 +1,76 @@
+{
+  "id": "WM-01G",
+  "title": "Banquet School Life",
+  "source": {
+    "url": "https://raw.githubusercontent.com/tragedy-looper/tragedy-looper.github.io/master/data/cosmic-evil/scripts.jsonc",
+    "sha256": "7798b6100142db7daaa4ac830cc9627a6a424baaedee2ea94e0b9a70f391c6d9",
+    "notes": []
+  },
+  "setup": {
+    "module": "WM",
+    "anniversary": false,
+    "loops": 4,
+    "days": 4,
+    "captain": "p0",
+    "discussion": "between-loops",
+    "y": "巨大定时炸弹Y",
+    "x": [
+      "抗争者",
+      "流言四起"
+    ],
+    "characters": [
+      {
+        "id": "boyStudent",
+        "character": "男学生",
+        "identity": "传谣人"
+      },
+      {
+        "id": "girlStudent",
+        "character": "女学生",
+        "identity": "魔女"
+      },
+      {
+        "id": "richStudent",
+        "character": "大小姐",
+        "identity": "杀人狂"
+      },
+      {
+        "id": "shrineMaiden",
+        "character": "巫女",
+        "identity": "平民"
+      },
+      {
+        "id": "policeOfficer",
+        "character": "刑警",
+        "identity": "平民"
+      },
+      {
+        "id": "officeWorker",
+        "character": "职员",
+        "identity": "巫师"
+      },
+      {
+        "id": "doctor",
+        "character": "医生",
+        "identity": "深潜者"
+      }
+    ],
+    "incidents": [
+      {
+        "day": 2,
+        "name": "失踪",
+        "culprit": "richStudent"
+      },
+      {
+        "day": 3,
+        "name": "邪气污染",
+        "culprit": "shrineMaiden"
+      },
+      {
+        "day": 4,
+        "name": "疯狂杀人",
+        "culprit": "boyStudent"
+      }
+    ]
+  }
+}

@@ -5,7 +5,7 @@ import { project } from '../../packages/engine/src/runtime/ports.js';
 import { clone } from '../../packages/engine/src/runtime/model.js';
 import { validateSetup } from '../../packages/engine/src/runtime/setup.js';
 import { setupSchema } from '../../packages/contracts/src/validation.js';
-import { cardCount } from '../../packages/engine/src/runtime/engine.js';
+import { advance, cardCount, initialize } from '../../packages/engine/src/runtime/engine.js';
 check(
   'll-hospital-special-timing',
   [276, 462],
@@ -51,12 +51,37 @@ check('ll-key-next-loop', [288, 473], '最后一天密钥触发后次轮恢复�
   assert.equal(cardCount(l.state, 'mastermind'), 3);
   assert.equal(l.state.day, 1);
 });
-check('unsupported-custom-contract', [], '任意文本特殊规则被契约明确拒绝，不能误当作已实现', () => {
+check('public-duration-policy', [24, 25, 26, 355, 356], '剧本在开局简报公布固定轮数与天数，按配置决定行动阶段能否讨论', () => {
+  for (const discussion of ['allowed', 'between-loops'] as const) {
+    const l = lab();
+    const setup = { ...l.state.setup, y: '谋杀计划', x: ['流言四起', '因果线'], discussion, loops: 1 };
+    for (const [i, identity] of ['关键人物', '传谣人', '杀手', '主谋'].entries()) setup.characters[i]!.identity = identity;
+    const game = initialize(l.pack, setup);
+    assert.deepEqual(game.diagnostics, []);
+    l.state = game.state!;
+    const brief = project(l.state, 'p0');
+    assert.equal(brief.loops, 1);
+    assert.equal(brief.days, setup.days);
+    act(l, { kind: 'start' });
+    assert.equal(project(l.state, 'p0').discussionAllowed, true);
+    act(l, { kind: 'continue' });
+    assert.equal(project(l.state, 'p0').discussionAllowed, discussion === 'allowed');
+    l.state.failed = true;
+    phase(l, 'loop-end');
+    assert.equal(l.state.phase, 'final-guess');
+    assert.equal(l.state.loop, 1);
+  }
+});
+check('unsupported-custom-contract', [96, 97, 98, 99, 101], '特规文字可公开展示，契约无任意文本规则执行入口', () => {
   const l = lab();
   l.state.setup.y = '谋杀计划';
   assert.equal(setupSchema.safeParse(l.state.setup).success, true);
-  for (const specialRules of ['所有区域视为学校', '与塔同区域的平民变成杀人狂', '第三天你就知道了'])
+  for (const specialRules of ['所有区域视为学校', '与塔同区域的平民变成杀人狂', '第三天你就知道了']) {
     assert.equal(setupSchema.safeParse({ ...l.state.setup, specialRules }).success, false);
+    l.state.setup.publicSpecialRules = [specialRules];
+    assert.equal(setupSchema.safeParse(l.state.setup).success, true);
+    assert.deepEqual(project(l.state, 'p0').publicSpecialRules, [specialRules]);
+  }
 });
 check(
   'henchman-fool-completion',
@@ -111,6 +136,7 @@ check('ll-hope-final', [281, 466], '最终计划希望禁用C，最终轮失败�
   assert.equal(l.state.phase, 'final-guess');
   assert.ok(!l.state.flags['c-guess']);
   assert.equal(l.state.ll.finalTraitorsDisabled, true);
+  assert.deepEqual(l.state.ll.finalEligible?.slice().sort(), ['p0', 'p1', 'p2']);
 });
 check('zombie-before-optional', [259], '丧尸优势杀害先于可选的尸体移动', () => {
   const l = lab('HSA');
@@ -132,7 +158,7 @@ check('identity-pool-cap', [29], '身份上限裁剪规则追加数量，游戏�
   character(l, 'extra', '职员', '关键人物');
   assert.ok(validateSetup(l.pack, l.state.setup).some((d) => d.code === 'identity-pool'));
 });
-check('failure-disclosure', [36, 38, 39, 226], '失败不泄露隐藏原因；主人公死亡单独声明', () => {
+check('failure-disclosure', [36, 38], '失败不泄露隐藏原因；主人公死亡单独声明', () => {
   for (const dead of [false, true]) {
     const l = lab();
     effects(l, { op: dead ? 'protagonist-death' : 'fail' });
@@ -145,6 +171,22 @@ check('failure-disclosure', [36, 38, 39, 226], '失败不泄露隐藏原因；�
     assert.ok(!JSON.stringify(v).includes('谋杀计划'));
   }
 });
+check('day-end-failure-disclosure', [39, 226], '最终日两条失败路径公开相同的日末死亡与失败公告', () => {
+  const histories = [true, false].map(key => {
+    const l = lab();
+    l.state.day = l.state.setup.days;
+    character(l, 'a', '男学生', '杀人狂', 'school');
+    character(l, 'b', '女学生', key ? '关键人物' : '平民', 'school');
+    character(l, 'c', '医生', '时间旅者', 'hospital');
+    phase(l, 'day-end');
+    if (!key) act(l, { kind: 'ability', owner: 'c', ability: 'time-traveler' });
+    return project(l.state, 'p0').observations.filter(o => o.phase === 'day-end');
+  });
+  assert.deepEqual(histories[0], histories[1]);
+  assert.deepEqual(histories[0]!.map(o => o.type), ['character', 'failure']);
+  assert.equal(histories[0]![0]!.data.status, 'dead');
+  assert.equal(histories[0]![1]!.data.result, 'protagonist-failure');
+});
 check(
   'refusal-notification',
   [64, 65, 66, 68, 69, 79, 414],
@@ -152,6 +194,7 @@ check(
   () => {
     const l = lab();
     character(l, 'a', '情报商', '杀手').counters.goodwill = 5;
+    character(l, 'b', '职员').counters.goodwill = 3;
     l.state.setup.x = ['流言四起', '因果线'];
     ability(l, 'a', 'informant', { excluded: '流言四起' });
     act(l, { kind: 'refuse', refuse: true });
@@ -164,6 +207,17 @@ check(
     ability(l, 'a', 'informant', { excluded: '流言四起' });
     drain(l);
     assert.ok(!l.state.pending?.options.some((c) => c.kind === 'ability' && c.owner === 'a'));
+    const decision = l.state.pending!;
+    assert.equal(decision.kind, 'ability');
+    for (const [owner, reason] of [['a', 'ability-already-used'], ['b', 'invalid-command']]) {
+      const result = advance(l.pack, l.state, decision.actor, {
+        id: 'repeat-request', decisionId: decision.id, expectedRevision: l.state.revision,
+        choice: { kind: 'ability', owner, ability: 'informant' },
+      });
+      assert.equal(result.status, 'rejected');
+      assert.equal(result.reason, reason);
+      assert.equal(result.state, l.state);
+    }
   },
 );
 check('outsider-guess', [126], '局外人也在最终决战猜测角色中', () => {

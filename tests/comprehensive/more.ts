@@ -42,7 +42,7 @@ function batch(l: Lab, effects: Effect[]) {
 
 check(
   'nurse-effective-target',
-  [83, 217, 417],
+  [83, 417],
   '护士可以减少1不安1绝望男学生的不安，但不移除绝望',
   () => {
     const l = lab();
@@ -274,19 +274,36 @@ check('hospital-batch', [228, 229, 230], '医院事故按密谋分级，同批�
 });
 check(
   'disappearance-stationary',
-  [235, 236, 308],
-  '失踪原地不动不公开当事人，也不创建次日定身',
+  [308],
+  '可疑信件选择原地不会创建次日定身',
   () => {
     const l = lab('MC');
     character(l, 'a', '男学生', '平民', 'school').counters.paranoia = 2;
     incident(l, '可疑信件');
     drain(l, ['a', 'school']);
+    assert.equal(l.state.incidents.length, 1);
     assert.equal(l.state.characters.a!.area, 'school');
     assert.ok(
       !l.state.delayed?.some((t) => t.effects.some((e) => e.op === 'flag' && e.key === 'immobile')),
     );
   },
 );
+check('disappearance-public-location', [234, 235, 236], '失踪可原地或选禁行地，停留时只公开版图变化', () => {
+  for (const area of ['shrine', 'city', 'hospital']) {
+    const l = lab('BTX');
+    character(l, 'a', '巫女', '平民', 'shrine').counters.paranoia = 5;
+    incident(l, '失踪');
+    drain(l, [area]);
+    const destination = area === 'hospital' ? 'hospital' : 'shrine';
+    assert.equal(l.state.incidents.length, 1);
+    assert.equal(l.state.boards[destination], 1);
+    assert.equal(l.state.characters.a!.area, destination);
+    const reports = l.state.observations.protagonists.filter(o => o.phase === 'incident');
+    assert.ok(reports.some(o => o.type === 'incident' && o.data.occurred === true));
+    assert.ok(!reports.some(o => o.type === 'culprit' || 'culprit' in o.data));
+    assert.equal(reports.some(o => o.type === 'character' && o.data.character === 'a'), area === 'hospital');
+  }
+});
 check('corpse-love', [220, 257], '两恋人同时死亡不加不安；一心上人死亡为两个求爱者加6', () => {
   const l = lab();
   character(l, 'a', '男学生', '求爱者');
@@ -354,7 +371,7 @@ check(
 );
 check(
   'causal-ex-once',
-  [150, 316, 323, 324],
+  [150, 316, 323, 324, 325],
   '因果之绊与诸神之骰同用只产生一次EX选择并排除未登场',
   () => {
     const l = lab('MZ');
@@ -376,15 +393,42 @@ check(
     assert.equal(l.state.characters.b!.flags['causal-ex'], 'yes');
     assert.equal(l.state.characters.a!.flags['causal-ex'], undefined);
     assert.equal(Object.values(l.state.characters).filter((c) => c.flags['causal-ex']).length, 1);
+    const dice = lab('MZ');
+    dice.state.setup.x = ['诸神之骰'];
+    character(dice, 'b', '职员', '传谣人').status = 'dead';
+    dice.state.previousLoop = { characters: clone(dice.state.characters), boards: clone(dice.state.boards), ex: 0 };
+    dice.state.loop = 2;
+    phase(dice, 'discussion');
+    act(dice, { kind: 'continue' });
+    drain(dice, ['b']);
+    assert.equal(dice.state.characters.b!.flags['causal-ex'], 'yes');
+    assert.equal(dice.state.characters.b!.identity, '传谣人');
   },
 );
 check('wm-low-ex', [382, 383], 'EX下降使当前阈值效果失效，未到日末不判4EX死亡', () => {
-  const l = lab('WM');
-  l.state.ex = 4;
-  effects(l, { op: 'ex', amount: -1 });
-  phase(l, 'day-end');
-  drain(l);
-  assert.equal(l.state.protagonistDead, false);
+  for (const lower of [false, true]) {
+    const l = lab('WM');
+    l.state.ex = 3;
+    if (lower) {
+      character(l, 'a', '学者').counters.goodwill = 5;
+      ability(l, 'a', 'scholar-clear');
+      act(l, { kind: 'select', value: 'down' });
+      assert.equal(l.state.ex, 2);
+    }
+    cards(l, [['b', 'block-intrigue'], ['c', 'block-intrigue'], ['b', 'intrigue+1']]);
+    assert.equal(l.state.characters.b!.counters.intrigue, lower ? 1 : 0);
+    const x = lab('WM');
+    x.state.setup.x = ['染血的仪式'];
+    x.state.ex = 4;
+    if (lower) {
+      character(x, 'a', '学者').counters.goodwill = 5;
+      character(x, 'b', '职员').counters.goodwill = 3;
+      ability(x, 'a', 'scholar-clear');
+      act(x, { kind: 'select', value: 'down' });
+    }
+    phase(x, 'day-end');
+    assert.equal(x.state.protagonistDead, !lower);
+  }
 });
 check('wm-ex-history', [387], '黄衣之王按曾经上升判断，不是当前EX', () => {
   const l = lab('WM');

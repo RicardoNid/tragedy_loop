@@ -14,6 +14,7 @@ export function CandidateMatrix({
     values: string[];
     verified: string[];
     implied?: { identity: string; observation: number };
+    judgments?: Record<string, 'possible' | 'certain' | 'excluded'>;
   }[];
 }) {
   return (
@@ -36,7 +37,8 @@ export function CandidateMatrix({
             <tr key={row.id}>
               <th scope="row">{row.label}</th>
               {columns.map((column) => {
-                const state = !row.values.includes(column)
+                const explicit = row.judgments?.[column];
+                const state = explicit ? (explicit === 'possible' ? 'pending' : explicit) : !row.values.includes(column)
                   ? 'excluded'
                   : row.values.length === 1 &&
                       (row.verified.includes(column) || row.implied?.identity === column)

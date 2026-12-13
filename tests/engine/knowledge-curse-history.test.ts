@@ -8,7 +8,7 @@ import {compileOfficial} from '../../packages/content/src/official/compile.js';
 import {advance,initializeDiscussion} from '../../packages/engine/src/runtime/engine.js';
 import {project} from '../../packages/engine/src/runtime/ports.js';
 
-test('HSA 两个合法剧本在第 32 项公告前仅因未公开的跳过机会产生不同诅咒编号',()=>{
+test('HSA 两个合法剧本的公开历史仅因未公开的跳过机会产生不同诅咒编号',()=>{
   const pack=compileOfficial('HSA');
   function replay(witch:boolean){
     const setup:GameSetup={module:'HSA',anniversary:false,y:'古墓活尸',x:[witch?'魔女遗咒':'少女大危机','怪物们的阴谋'],
@@ -32,7 +32,13 @@ test('HSA 两个合法剧本在第 32 项公告前仅因未公开的跳过机会
     return project(state,'protagonists').observations;
   }
   const a=replay(true),b=replay(false),left=normalizeHistory(a),right=normalizeHistory(b);
-  assert.equal(left.length,32);assert.equal(right.length,32);
+  assert.equal(left.length,31);assert.equal(right.length,31);
+  for (const rows of [a, b]) {
+    const incident = rows.filter(row => row.phase === 'incident' && row.type !== 'boundary');
+    assert.deepEqual(incident.map(row => row.type), ['incident', 'board']);
+    assert.equal(incident[0]!.data.occurred, true);
+    assert(Array.isArray(incident[1]!.data.curses));
+  }
   assert.notDeepEqual(left,right);
   for(let i=0;i<left.length;i++)assert(matchesPlayerObservation(left,right,i,a[i]!),String(i+1));
 });

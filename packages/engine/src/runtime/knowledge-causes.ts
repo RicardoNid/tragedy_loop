@@ -1,12 +1,26 @@
 import type { Constraint } from './knowledge-constraints.js';
 import type { Profile } from './knowledge-domain.js';
+import type { NativeEffectInferenceRule } from './knowledge-inference.js';
 
 export interface Cause {
+  sourceRules?: string[];
+  /** Executable native premises which admitted this source, not a rule label. */
+  inference?: NativeEffectInferenceRule;
+  binding?: {
+    observation: number;
+    owner?: string;
+    target: string;
+    clock: {loop:number;day:number;phase:string};
+    snapshot: 'activation-entry' | 'current' | 'historical-unknown';
+    characters: unknown[];
+    boards: Record<string,number>;
+    effectiveArea?: string;
+  };
   /** Selected plots contributed by component causes in the same branch. */
   componentPlots?: string[];
   label: string;
   category: 'character' | 'rule' | 'event' | 'joint';
-  maxContribution?: number;
+  maxContribution?: number | 'unbounded';
   rule?: string;
   owner?: string;
   ability?: string;
@@ -14,7 +28,7 @@ export interface Cause {
   choices?: { key: string; value: string; different?: boolean }[];
   resources: {
     key: string;
-    limit: number;
+    limit: number | 'unbounded';
     label: string;
     activation?: { window: string; limit: number };
   }[];
@@ -30,7 +44,20 @@ interface Component {
   name: string;
   records: CauseRecord[];
   links: Set<string>;
+  rule: SourceSupportInferenceRule;
 }
+/** Bound inference, using native game predicates and the existing candidate
+ * relation vocabulary. AND between records; OR between their source clauses. */
+export interface SourceSupportInferenceRule {
+  kind: 'source-support-projection';
+  id: string;
+  records: CauseRecord[];
+  quotas: [string, number][];
+  ordinary: string[];
+  conclusion: 'retain-supported-values-and-joint-relation';
+  incompleteSearch: 'retain-unresolved';
+}
+const numericLimit = (n: number | 'unbounded' | undefined) => n === undefined || n === 'unbounded' ? Infinity : n;
 // Saturation and opposing effects can hide contributions. A visible net change
 // gives a lower bound: retain every minimal set that can reach that bound.
 export function counterCauses(
@@ -39,18 +66,18 @@ export function counterCauses(
   budget = 4096,
   work?: { branches: number },
 ): Cause[] | undefined {
-  if (delta <= 1 || causes.every((c) => (c.maxContribution ?? Infinity) >= delta)) return causes;
-  const result = causes.filter((c) => (c.maxContribution ?? Infinity) >= delta);
-  const small = causes.filter((c) => (c.maxContribution ?? Infinity) < delta);
+  if (delta <= 1 || causes.every((c) => numericLimit(c.maxContribution) >= delta)) return causes;
+  const result = causes.filter((c) => numericLimit(c.maxContribution) >= delta);
+  const small = causes.filter((c) => numericLimit(c.maxContribution) < delta);
   const suffix = new Array<number>(small.length + 1).fill(0);
   for (let i = small.length - 1; i >= 0; i--)
-    suffix[i] = suffix[i + 1]! + small[i]!.maxContribution!;
+    suffix[i] = suffix[i + 1]! + numericLimit(small[i]!.maxContribution);
   const path: Cause[] = [];
   function visit(start: number, total: number): boolean {
     if (--budget < 0 || path.length > 256) return false;
     if (work && path.length) work.branches++;
     if (total >= delta) {
-      if (path.some((c) => total - c.maxContribution! >= delta)) return true;
+      if (path.some((c) => total - numericLimit(c.maxContribution) >= delta)) return true;
       const guards = new Map<string, string>();
       for (const c of path)
         for (const g of c.requires) {
@@ -69,6 +96,7 @@ export function counterCauses(
       )
         return true;
       result.push({
+        sourceRules: [...new Set(path.flatMap(c => c.sourceRules ?? []))],
         choices,
         componentPlots: [...new Set(path.flatMap(c => c.rule ? [c.rule] : c.componentPlots ?? []))],
         category: 'joint',
@@ -82,7 +110,7 @@ export function counterCauses(
     for (let i = start; i < small.length && total + suffix[i]! >= delta; i++) {
       const c = small[i]!;
       path.push(c);
-      if (!visit(i + 1, total + c.maxContribution!)) return false;
+      if (!visit(i + 1, total + numericLimit(c.maxContribution))) return false;
       path.pop();
     }
     return true;
@@ -104,11 +132,20 @@ export class CauseNetwork {
   add(p: Profile, record: CauseRecord) {
     this.addMany(p, [record]);
   }
+  inferenceRules(): SourceSupportInferenceRule[] {
+    return structuredClone(this.components.map(c => c.rule));
+  }
   addMany(p: Profile, records: CauseRecord[]) {
     for (const record of records) this.install(p, record);
     p.active = p.store.propagate();
   }
   private install(p: Profile, record: CauseRecord) {
+    // JSON round-trips must not turn an unlimited allowance into null (zero).
+    for (const cause of record.alternatives) {
+      if (typeof cause.maxContribution === 'number' && !Number.isFinite(cause.maxContribution)) cause.maxContribution='unbounded';
+      for (const resource of cause.resources)
+        if (typeof resource.limit === 'number' && !Number.isFinite(resource.limit)) resource.limit='unbounded';
+    }
     this.byObservation.set(record.key ?? record.observation, record);
     // A fixed global incident can produce many public reports. Its trigger
     // already constrains the culprit, and these reports spend no resources.
@@ -139,13 +176,21 @@ export class CauseNetwork {
       links.add(key);
     const connected = this.components.filter((c) => [...c.links].some((k) => links.has(k)));
     if (connected.length) this.joins++;
-    const records = [...connected.flatMap((c) => c.records), record];
+    const rule: SourceSupportInferenceRule = {
+      kind: 'source-support-projection', id: `cause:${record.key ?? record.observation}`,
+      records: [...connected.flatMap((c) => c.records), record],
+      quotas: [...this.quota], ordinary: [...this.ordinary],
+      conclusion: 'retain-supported-values-and-joint-relation',
+      incompleteSearch: 'retain-unresolved',
+    };
+    const records = rule.records;
+    const quota = new Map(rule.quotas), ordinary = new Set(rule.ordinary);
     for (const c of connected) {
       for (const k of c.links) links.add(k);
       p.store.upsert({ name: c.name, reads: [], revise() {} });
     }
     this.components = this.components.filter((c) => !connected.includes(c));
-    const component = { name: `cause:${record.key ?? record.observation}`, records, links };
+    const component = { name: rule.id, records, links, rule };
     this.components.push(component);
     const reads = [
       ...new Set(
@@ -156,7 +201,7 @@ export class CauseNetwork {
     for (const r of records)
       for (const a of r.alternatives)
         for (const resource of a.resources)
-          capacities.set(resource.key, Math.max(capacities.get(resource.key) ?? 0, resource.limit));
+          capacities.set(resource.key, Math.max(capacities.get(resource.key) ?? 0, numericLimit(resource.limit)));
     // Direct reports from different phases cannot be one activation.
     // Reports within a phase can share the same activation.
     const windowLimits = new Map<string, number>();
@@ -168,6 +213,7 @@ export class CauseNetwork {
         }
     const constraint: Constraint = {
       name: component.name,
+      program: rule,
       inputs: reads,
       reads:
         records.length === 1 && record.alternatives.every((a) => a.requires.length <= 1)
@@ -179,11 +225,11 @@ export class CauseNetwork {
         // first, even for a multi-report component. Unmentioned variables are free.
         const possible = (a: Cause) =>
           !this.excludedCauses.has(a) &&
-          a.resources.every((r) => r.limit >= 1) &&
+          a.resources.every((r) => numericLimit(r.limit) >= 1) &&
           a.requires.every(
             (g) =>
               store.values(g.key).has(g.value) &&
-              (!this.ordinary.has(g.key) || (this.quota.get(g.value) ?? Infinity) >= 1),
+              (!ordinary.has(g.key) || (quota.get(g.value) ?? Infinity) >= 1),
           );
         const rows: Cause[][] = [];
         for (const r of records) {
@@ -194,16 +240,16 @@ export class CauseNetwork {
           const guard = row[0]!.requires[0];
           if (
             guard &&
-            this.quota.get(guard.value) === 1 &&
+            quota.get(guard.value) === 1 &&
             row.every(
               (a) =>
                 a.requires.length === 1 &&
                 a.requires[0]!.value === guard.value &&
-                this.ordinary.has(a.requires[0]!.key),
+                ordinary.has(a.requires[0]!.key),
             )
           ) {
             const owners = new Set(row.map((a) => a.requires[0]!.key));
-            for (const key of this.ordinary) {
+            for (const key of ordinary) {
               const domain = store.domains.get(key);
               if (domain?.has(guard.value) && !owners.has(key))
                 store.narrow(
@@ -262,9 +308,9 @@ export class CauseNetwork {
             for (const [key, supportedValues] of values) {
               for (const v of projection.values(key))
                 if (
-                  !this.ordinary.has(key) ||
+                  !ordinary.has(key) ||
                   selected.get(key) === v ||
-                  (counts.get(v) ?? 0) < (this.quota.get(v) ?? Infinity)
+                  (counts.get(v) ?? 0) < (quota.get(v) ?? Infinity)
                 )
                   supportedValues.add(v);
             }
@@ -293,11 +339,11 @@ export class CauseNetwork {
             const added = a.requires.filter((g) => !selected.has(g.key));
             for (const g of added) {
               selected.set(g.key, g.value);
-              if (this.ordinary.has(g.key)) counts.set(g.value, (counts.get(g.value) ?? 0) + 1);
+              if (ordinary.has(g.key)) counts.set(g.value, (counts.get(g.value) ?? 0) + 1);
             }
             if (
               added.every(
-                (g) => (counts.get(g.value) ?? 0) <= (this.quota.get(g.value) ?? Infinity),
+                (g) => (counts.get(g.value) ?? 0) <= (quota.get(g.value) ?? Infinity),
               )
             ) {
               const addedWindows = [];
@@ -339,7 +385,7 @@ export class CauseNetwork {
             }
             for (const g of added) {
               selected.delete(g.key);
-              if (this.ordinary.has(g.key)) counts.set(g.value, counts.get(g.value)! - 1);
+              if (ordinary.has(g.key)) counts.set(g.value, counts.get(g.value)! - 1);
             }
             if (complete || exhausted) return;
           }
@@ -357,4 +403,13 @@ export class CauseNetwork {
     };
     p.store.upsert(constraint);
   }
+}
+
+/** Replay an inspected rule against another domain store. No closure or
+ * character-specific callback is needed; the same interpreter builds the
+ * propagation constraint from the rule's data. */
+export function applySourceSupportInference(p: Profile, rule: SourceSupportInferenceRule, budget = 20000) {
+  const network = new CauseNetwork(new Map(rule.quotas), new Set(rule.ordinary), budget);
+  network.addMany(p, structuredClone(rule.records));
+  return network;
 }

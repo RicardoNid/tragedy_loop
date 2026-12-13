@@ -72,7 +72,7 @@ check('board-cards', [42, 371], '可对四版图盖普通牌；远方不是版�
 });
 check(
   'effective-hope-despair',
-  [83, 85, 217, 284, 417, 420, 467],
+  [83, 85, 417, 420],
   '希望绝望按用途计数，密谋不为负',
   () => {
     const l = lab('LL');
@@ -349,6 +349,14 @@ check('nurse-unrefusable', [74, 116, 409], '护士绝望/必定无视不能拒�
   ability(l, 'a', 'nurse', { target: 'b' });
   assert.equal(l.state.characters.b!.counters.paranoia, 1);
   assert.ok(!l.state.observations.protagonists.some((o) => o.type === 'refused'));
+  for (const [name, id] of [['局外人', 'outsider-reveal'], ['模仿犯', 'copycat-reveal']] as const) {
+    const x = lab();
+    x.state.loop = 2;
+    Object.assign(character(x, 'a', name, '邪教徒').counters, { goodwill: 3, despair: 1 });
+    ability(x, 'a', id);
+    assert.ok(x.state.audit.some(a => a.kind === 'source-completed' && (a.data as { ability?: string }).ability === id));
+    assert.ok(!x.state.observations.protagonists.some(o => o.type === 'refused'));
+  }
 });
 check(
   'scholar-clear',
@@ -410,6 +418,19 @@ check('hsa-victims', [248, 249, 252, 253, 265], 'HSA版图密谋作为尸体可�
   assert.equal(l.state.boards.school, 1);
   effects(l, { op: 'revive', target: 'victim:school:0' });
   assert.equal(l.state.boards.school, 0);
+  l.state.setup.y = '古墓活尸';
+  effects(l, { op: 'reveal-identity', target: 'victim:hospital:0' });
+  assert.equal(l.state.observations.protagonists.at(-1)!.data.identity, '丧尸');
+  character(l, 'a', '住院患者', '丧尸', 'hospital').status = 'dead';
+  effects(l, { op: 'move-corpse', target: 'a', area: 'city' });
+  assert.equal(l.state.characters.a!.area, 'city');
+  for (const [who, id] of [['巫女', 'shrine-maiden-remove'], ['神灵', 'divinity-intrigue']]) {
+    const x = lab('HSA');
+    character(x, 'a', who!, '平民', 'shrine').counters.goodwill = 5;
+    x.state.boards.shrine = 1;
+    ability(x, 'a', id!, who === '神灵' ? { target: 'shrine' } : {});
+    assert.equal(x.state.boards.shrine, 0);
+  }
 });
 check('curse-removal', [237, 239, 240, 242], '附身诅咒跟随角色；尸体/不死的诅咒归还版图', () => {
   for (const status of ['alive', 'dead', 'immortal'] as const) {
@@ -420,9 +441,15 @@ check('curse-removal', [237, 239, 240, 242], '附身诅咒跟随角色；尸体/
       { id: 'c1', target: 'a' },
       { id: 'c2', target: 'a' },
     ];
+    if (status === 'alive') {
+      effects(l, { op: 'move', target: 'a', area: 'school' });
+      assert.equal(l.state.characters.a!.area, 'school');
+      assert.deepEqual(l.state.curses.map((c) => c.target), ['a', 'a']);
+    }
     phase(l, 'day-end');
     drain(l);
-    assert.ok(l.state.curses!.every((c) => c.target === 'city'));
+    assert.deepEqual(l.state.curses!.map((c) => c.target),
+      Array(2).fill(status === 'alive' ? 'school' : 'city'));
     assert.equal(l.state.characters.a!.status, status === 'immortal' ? 'alive' : 'dead');
   }
 });

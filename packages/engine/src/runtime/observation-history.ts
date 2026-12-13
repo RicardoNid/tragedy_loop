@@ -1,8 +1,16 @@
 import { completeObservationGroups, type Observation } from '../../../contracts/src/game.js';
 import { canonical } from './model.js';
+import { isImmutableData } from './immutable-data.js';
 
-export function observationKey({ sequence: _sequence, ...observation }: Observation): string {
-  return canonical(observation);
+const immutableKeys = new WeakMap<Observation, string>();
+export function observationKey(report: Observation): string {
+  const owned = isImmutableData(report);
+  const cached = owned && immutableKeys.get(report);
+  if (cached !== false && cached !== undefined) return cached;
+  const { sequence: _sequence, ...observation } = report;
+  const key = canonical(observation);
+  if (owned) immutableKeys.set(report, key);
+  return key;
 }
 
 /** Canonical member order is used for comparison only. Preserve multiplicity and batch boundaries. */

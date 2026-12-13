@@ -1,3 +1,4 @@
+import { programConstraint } from './knowledge-constraints.js';
 import type { Observation, PlayerView } from '../../../contracts/src/game.js';
 import { canonical, COUNTERS, type Effect, type Step } from './model.js';
 import { possibleForms, type Profile } from './knowledge-domain.js';
@@ -16,23 +17,8 @@ export function installSettlementRows(p: Profile, name: string, rows: Row[]) {
     }
   if (rows.some((r) => !r.size)) return;
   const reads = [...new Set(rows.flatMap((r) => [...r.keys()]))];
-  p.store.add({
-    name,
-    reads,
-    revise(store) {
-      const viable = rows.filter((row) =>
-        [...row].every(([k, allowed]) => [...allowed].some((v) => store.values(k).has(v))),
-      );
-      if (!viable.length) return store.invalidate();
-      for (const k of reads) {
-        if (viable.every((r) => r.has(k)))
-          store.narrow(
-            k,
-            viable.flatMap((r) => [...r.get(k)!]),
-          );
-      }
-    },
-  });
+  p.store.add(programConstraint(name, { kind: 'table', keys: reads,
+    rows: rows.map(row => Object.fromEntries([...row].map(([key, values]) => [key, [...values]]))) }));
   p.active = p.store.propagate();
 }
 

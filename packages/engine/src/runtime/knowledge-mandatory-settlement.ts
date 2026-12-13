@@ -24,6 +24,13 @@ export function projectDayEnd(
 ) {
   // World movement and curses can publish their own batches before day-end abilities.
   if (ctx.pack.module === 'AHR' || ctx.pack.module === 'HSA') return;
+  // WM's Ex-4 lifecycle queues protagonist death alongside the ordinary batch;
+  // it is executed by the full engine, outside the ability slice below.
+  if (ctx.pack.module === 'WM' && (ctx.ex ?? 0) >= 4) return;
+  // Attachment selection can share the published batch with mandatory deaths.
+  // This slice does not execute those queued choices; the full history search
+  // must validate them before an entire batch can be rejected.
+  if (reports.some((o) => o.type === 'board' && typeof o.data.attachment === 'string')) return;
   const state = publicPosition(ctx, opening, p);
   if (!state) return;
   const entry = state;

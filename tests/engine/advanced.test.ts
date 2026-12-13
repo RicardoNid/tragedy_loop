@@ -38,6 +38,26 @@ function base(module: Module = 'BTX'): { pack: RulePack; state: EngineState; set
   assert.ok(started.state);
   return { pack, state: started.state, setup };
 }
+test('goodwill completion is announced once after its effects and death cleanup', () => {
+  const initial = base();
+  const pack = clone(initial.pack);
+  pack.characters['女学生']!.abilities = [{ id: 'test-goodwill-completion', source: 'test',
+    timing: 'protagonist-abilities', threshold: 0, cannotRefuse: true,
+    steps: [{ effects: [{ op: 'kill', target: '$self' }] }] }];
+  pack.identities['传谣人']!.abilities = [{ id: 'test-death-cleanup', source: 'test',
+    timing: 'death', mandatory: true,
+    steps: [{ effects: [{ op: 'counter', target: 'hospital', counter: 'intrigue', amount: 1 }] }] }];
+  const state = phase(pack, initial.state, 'protagonist-abilities');
+  const result = submit(pack, state, { kind: 'ability', owner: 'girl', ability: 'test-goodwill-completion' });
+  const rows = project(result, 'p0').observations;
+  const notices = rows.filter(o => o.data.goodwillCompleted === 'girl');
+  assert.equal(notices.length, 1);
+  const death = rows.find(o => o.type === 'character' && o.data.character === 'girl' && o.data.status === 'dead');
+  const cleanup = rows.find(o => o.type === 'board' && o.data.board === 'hospital' && o.data.intrigue === 1);
+  assert.ok(death && cleanup);
+  assert.ok(death.sequence < cleanup.sequence && cleanup.sequence < notices[0]!.sequence);
+});
+
 function submit(pack: RulePack, state: EngineState, choice: Choice): EngineState {
   assert.ok(state.pending);
   const r = advance(pack, state, state.pending.actor, {
@@ -596,8 +616,13 @@ test('cult leader doubles threshold offsets and compound effects exactly once', 
   let s = phase(pack, state, 'incident');
   assert.equal(s.incidents.length, 1);
   s = submit(pack, s, { kind: 'select', value: 'boy' });
+  assert.equal(s.observations.protagonists.filter(o => o.data.incidentCompleted).length, 0);
   s = submit(pack, s, { kind: 'select', value: 'boy' });
   assert.equal(s.characters.boy!.counters.paranoia, 2);
+  const completed = s.observations.protagonists.filter(o => o.data.incidentCompleted);
+  assert.equal(completed.length, 1);
+  assert.ok(completed[0]!.sequence > [...s.observations.protagonists].reverse().find(o =>
+    o.type === 'character' && o.data.character === 'boy')!.sequence);
   const conspiracyPack = compileOfficial('MZ');
   s.ruleDigest = conspiracyPack.digest;
   s.setup.module = 'MZ';
@@ -660,6 +685,7 @@ test('a truncated repeated compound incident cannot trigger fool completion from
   // The only other character in school is the key person: automatic target choice.
   assert.equal(s.failed, true);
   assert.equal(s.characters.girl!.counters.paranoia, 3);
+  assert.equal(s.observations.protagonists.filter(o => o.data.incidentCompleted).length, 0);
   assert.ok(
     !s.audit.some(
       (a) =>

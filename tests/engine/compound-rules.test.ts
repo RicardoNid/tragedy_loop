@@ -282,3 +282,64 @@ test('从者被可疑信件移动后，次日受禁移不能跟随大小姐', ()
   }
   assert.deepEqual([l.state.characters.b!.area, l.state.characters.c!.area], ['city', 'school']);
 });
+
+test('失踪第二步对新位置使用同一个模式，仙人和双胞胎可叠加', () => {
+  for (const twin of [false, true]) {
+    for (const rotate of [false, true]) {
+      const l = lab(twin ? 'MC' : 'HSA');
+      character(l, 'a', '仙人', twin ? '双胞胎' : '平民', 'hospital').counters.paranoia = 5;
+      // Isolate the event text even in a module where it is only invoked as a test fixture.
+      l.pack = {
+        ...l.pack,
+        incidents: { ...l.pack.incidents, 失踪: lab('HSA').pack.incidents['失踪']! },
+      };
+      incident(l, '失踪');
+      pick(l, rotate ? 'clockwise' : twin ? 'diagonal' : 'actual');
+      pick(l, 'school');
+      assert.equal(l.state.characters.a!.area, 'school');
+      const expected = twin ? (rotate ? 'shrine' : 'hospital') : rotate ? 'city' : 'school';
+      assert.deepEqual(l.state.boards, {
+        hospital: 0,
+        shrine: 0,
+        city: 0,
+        school: 0,
+        [expected]: 1,
+      });
+    }
+  }
+});
+
+test('UP主侦探在 EX 为零时选择实际区或持牌区；黑猫孤守替换整个事件', () => {
+  for (const mode of ['actual', 'streamer']) {
+    const l = lab('MC');
+    character(l, 'a', '男学生', '平民', 'school');
+    character(l, 'b', 'UP主', '侦探', 'city');
+    character(l, 'c', '女学生', '平民', 'school');
+    l.state.flags['streamer-target'] = 'c';
+    incident(l, '前兆');
+    assert.deepEqual(values(l), ['actual', 'streamer']);
+    pick(l, mode);
+    assert.equal(l.state.incidents.length, Number(mode === 'streamer'));
+  }
+  const l = lab('HSA');
+  character(l, 'a', '黑猫', '平民', 'shrine');
+  character(l, 'b', '女学生', '平民', 'shrine');
+  incident(l, '孤守');
+  assert.equal(l.state.incidents.length, 1);
+  assert.equal(l.state.characters.b!.area, 'shrine');
+  assert.notEqual(l.state.phase, 'incident');
+});
+
+test('神灵公开所选日期的当事人，当前日期与选定日各自生效', () => {
+  const l = lab();
+  character(l, 'a', '神灵', '平民', 'shrine').counters.goodwill = 5;
+  l.state.setup.incidents = [
+    { day: 1, name: '失踪', culprit: 'b' },
+    { day: 2, name: '谋杀', culprit: 'c' },
+  ];
+  phase(l, 'protagonist-abilities');
+  act(l, { kind: 'ability', owner: 'a', ability: 'divinity-incident', choices: { day: '2' } });
+  const report = project(l.state, 'protagonists').observations.find((o) => o.type === 'culprit');
+  assert.equal(report?.day, 1);
+  assert.deepEqual(report?.data, { day: 2, culprit: 'c' });
+});

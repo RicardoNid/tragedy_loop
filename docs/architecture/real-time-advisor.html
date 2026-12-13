@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>惨剧轮回 · 双方实时决策助手实现方案</title>
+<style>
+:root{--paper:#f8f7f2;--ink:#172e32;--muted:#506568;--line:#d2dbd6;--jade:#05685c;--mint:#e0f1e9;--red:#a13929;--pale:#fae9df;--white:#fffefa;--serif:"Noto Serif CJK SC","Songti SC",SimSun,serif}
+*{box-sizing:border-box}html{scroll-padding-top:24px}body{margin:0;color:var(--ink);background:var(--paper);font:16px/1.82 "Segoe UI","Microsoft YaHei",sans-serif;overflow-wrap:anywhere}a{color:var(--jade);text-decoration-thickness:1px;text-underline-offset:4px}a:hover{color:var(--red)}:focus-visible{outline:3px solid #c9572c;outline-offset:4px}
+.layout{width:min(1270px,94%);margin:auto;display:grid;grid-template-columns:210px minmax(0,1fr);gap:clamp(32px,5vw,80px)}aside{position:sticky;top:0;align-self:start;padding:44px 0 20px;max-height:100vh;overflow:auto}.brand{display:flex;align-items:center;gap:13px;margin-bottom:32px;line-height:1.55}.brand b{font:700 21px/1.4 var(--serif)}.brand small,.meta,.num,.kicker,.eyebrow{font:600 12px/1.6 "Segoe UI","Microsoft YaHei",sans-serif;letter-spacing:.12em}.brand small{display:block;color:var(--muted);letter-spacing:.09em}.brand svg{width:42px;flex:none}nav a{display:block;border-left:2px solid var(--line);padding:9px 12px;color:var(--muted);font-size:14px;text-decoration:none}nav a.active,nav a:hover{border-color:var(--red);color:var(--red);background:#efeae1}nav i{font:12px Consolas,monospace;margin-right:12px}.asnote{margin:30px 0;color:var(--muted);font-size:13px}main{min-width:0;padding:38px 0 80px}.meta{display:flex;justify-content:space-between;gap:10px;color:var(--muted);padding:0 0 16px;border-bottom:1px solid var(--ink)}header{padding:34px 0 0}h1,h2,h3,p,figure,ul,ol{margin:0}h1,h2{font-family:var(--serif);text-wrap:balance}h1{font-size:clamp(35px,4.1vw,59px);letter-spacing:-.035em;line-height:1.24;margin:10px 0 18px}h2{font-size:clamp(26px,3vw,37px);line-height:1.4;margin-bottom:18px}h3{font-size:19px;line-height:1.55;margin:25px 0 8px}p+p,p+ul,p+ol,ul+p,ol+p{margin-top:12px}.kicker,.num{color:var(--red)}.lead{font-size:clamp(18px,1.55vw,21px);line-height:1.8;max-width:44em}.summary{font-size:16px;margin:20px 0 0;color:var(--muted)}section{padding-top:38px;margin-top:39px;border-top:1px solid var(--line)}.num{display:block;margin-bottom:8px}.line{color:var(--jade);font-weight:700}.note,figcaption,footer{font-size:14px;color:var(--muted);line-height:1.75}.note,figcaption{margin-top:12px}.callout{border-left:3px solid var(--jade);background:var(--mint);padding:15px 20px;margin:20px 0 0}.warn{border-color:var(--red);background:var(--pale)}.path{display:grid;grid-template-columns:repeat(4,1fr);padding:25px 26px;gap:26px;margin-top:26px;background:#14393c;color:white}.path div{position:relative}.path div+div:before{content:"→";position:absolute;left:-24px;color:#bcd9c9;top:25px}.path small{display:block;color:#8bd5bd;font:13px/1.5 Consolas,monospace;letter-spacing:.1em}.path b{font-size:18px}.path span{display:block;color:#e0eeea;font-size:14px;line-height:1.65}
+ul,ol{padding-left:1.5em}li+li{margin-top:8px}li::marker{color:var(--jade);font-weight:700}table{margin-top:16px;width:100%;border-collapse:collapse;text-align:left;line-height:1.67;font-size:15px}th,td{vertical-align:top;padding:12px 14px;border-bottom:1px solid var(--line)}thead th{font-size:14px;background:#e7ede9;color:#294a4b;border-top:1px solid #9baea7}tbody th{font-weight:600;width:21%}td{color:#2a4043}td p+p{margin-top:6px}tbody tr:last-child>*{border-bottom-color:#aebdb6}.case{border:1px solid #c4d0c8;background:var(--white);margin-top:20px;padding:clamp(16px,2.5vw,30px)}.case h3{margin:6px 0 10px;font-size:22px}.eyebrow{color:var(--jade)}.choices{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}button{background:var(--white);border:1px solid #a2b9b0;color:var(--ink);font-weight:600;line-height:1.5;font-family:inherit;font-size:15px;cursor:pointer;padding:10px 15px;border-radius:5px}button:hover{border-color:var(--jade)}button[aria-pressed=true]{background:var(--jade);border-color:var(--jade);color:white}tr.picked>*{background:var(--mint)}.win{color:var(--jade);font-weight:700}.loss{color:var(--red);font-weight:600}.answer{display:block;font-size:15px;padding:12px 16px;background:#f1f1e9;border-left:3px solid #b59556}.case tbody th{width:34%}details{margin-top:15px;border-top:1px solid var(--line);padding:12px 0 0;font-size:15px}summary{cursor:pointer;color:var(--jade);font-weight:600}details[open] summary{margin-bottom:10px}code,pre{font: .91em/1.7 Consolas,"Microsoft YaHei",monospace}code{background:#e9eee9;border-radius:3px;padding:1px 4px}pre{padding:20px 22px;background:#153639;color:#f1faf5;white-space:pre-wrap;overflow-wrap:anywhere;margin:18px 0}pre em{font-style:normal;color:#9ae2c9}.split{display:grid;grid-template-columns:1fr 1fr;gap:28px}.split>div{min-width:0}.split h3{border-top:2px solid var(--jade);padding-top:12px}.split>div+div h3{border-color:var(--red)}.numbers{font-variant-numeric:tabular-nums}.numbers td{font-family:Consolas,"Microsoft YaHei",monospace}.refs li{font-size:14px}footer{margin-top:36px;border-top:1px solid var(--ink);padding-top:18px}
+@media(max-width:960px){.layout{width:min(92%,840px);display:block}aside{position:static;padding:20px 0 0;max-height:none}.brand{margin:0 0 14px}.brand svg{width:34px}.brand small{display:inline-block;margin-left:10px}.asnote{display:none}nav{display:flex;flex-wrap:wrap;gap:5px 0}nav a{font-size:13px;padding:3px 10px}nav i{display:none}main{padding-top:22px}.path{padding:20px;gap:22px}.path div+div:before{left:-20px}}
+@media(max-width:670px){body{font-size:15px}.path,.split{grid-template-columns:1fr;gap:10px}.path div+div:before{display:none}.path div{display:grid;grid-template-columns:26px 1fr;align-items:center}.path span{grid-column:2}.path b{font-size:16px}.path{gap:15px}section{margin-top:28px;padding-top:26px}header{padding-top:22px}.meta,.kicker{letter-spacing:.04em;font-size:11px}.brand b{font-size:19px}table{font-size:14px}th,td{padding:9px 6px}thead th{font-size:13px}.case{padding:14px}.case h3{font-size:19px}.choices{gap:6px}button{font-size:14px;padding:7px 9px}table.stack :is(thead){display:none}table.stack,table.stack :is(tbody,tr,td,th){display:block;width:100%}table.stack tr{border-top:1px solid #acbfb4;padding:10px 0}table.stack :is(td,th){border:none;padding:2px 5px}table.stack th{color:var(--jade)}table.stack td[data-label]:before{content:attr(data-label) " · ";font-weight:600}.split h3{margin-top:16px}pre{font-size:13px;padding:14px}.callout{padding:12px 14px}.answer{font-size:14px}}
+@media print{@page{size:A4;margin:16mm}body{font-size:10.5pt;background:white;color:black}.layout{display:block;width:100%}aside,.choices,.answer{display:none}main{padding:0}header,section{margin:0 0 12pt;padding:12pt 0 0}h1{font-size:28pt}h2{font-size:20pt}h3{font-size:14pt}h2,h3,.num,summary{break-after:avoid}tr,pre,.callout,.path{break-inside:avoid}table,details,.note,.refs li,figcaption,footer{font-size:9.5pt}td,th{padding:6px}a{text-decoration:none}.path,pre{background:#e8f0ed;color:black;print-color-adjust:exact}.path *,.path div span,pre em{color:black}details>*,details:not([open])>*:not(summary){display:block!important}summary{list-style:none}tr.picked>*{background:transparent}.case{padding:12pt}.lead{font-size:13pt}}
+.first-link{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;padding:14px 0 0;font-size:15px;font-weight:600}
+.roles{display:grid;grid-template-columns:1fr 1fr;gap:1px;margin:20px 0;background:var(--line);border:1px solid var(--line)}
+.roles>div{padding:20px 22px;background:var(--white)}.roles>div:first-child{background:var(--mint)}.roles h3{margin:4px 0 9px;font-size:18px}.roles p{font-size:15px}.roles>div+div .eyebrow{color:var(--red)}
+#division{scroll-margin-top:16px}.ownership th:first-child{width:19%}.ownership thead th:nth-child(2){width:49%}
+@media(max-width:670px){.roles{grid-template-columns:1fr}.roles>div{padding:15px}.ownership th:first-child{width:100%}.first-link{gap:6px 14px}}
+@media print{.roles{break-inside:avoid}.roles p{font-size:10pt}.first-link{display:none}}
+</style>
+</head>
+<body>
+<div class="layout">
+<aside>
+  <div class="brand"><svg viewBox="0 0 50 50" aria-hidden="true"><path fill="none" stroke="#08685d" stroke-width="3.5" d="M40 17A17 17 0 1 0 40 33M40 7v10H30"/><path fill="#a13929" d="M23 13l9 12-9 12-9-12z"/></svg><div><b>惨剧轮回</b><small>TRAGEDY LOOP</small></div></div>
+  <nav aria-label="章节">
+    <a href="#overview"><i>00</i>方案结论</a>
+    <a href="#first"><i>→</i>初版与试玩</a>
+    <a href="#implementation"><i>→</i>程序怎样选招</a>
+    <a href="#cases"><i>01</i>两道实战题</a>
+    <a href="#scope"><i>02</i>席位与操作</a>
+    <a href="#belief"><i>03</i>还原可能局面</a>
+    <a href="#planning"><i>04</i>选招与跨轮推演</a>
+    <a href="#people"><i>05</i>适应真人打法</a>
+    <a href="#gate"><i>06</i>何时给出建议</a>
+    <a href="#training"><i>07</i>隔夜自对弈</a>
+    <a href="#build"><i>08</i>代码与阶段分工</a>
+    <a href="#checks"><i>09</i>验收与依据</a>
+  </nav>
+  <p class="asnote">初版 · 2026.12.12<br>FS-01G · 初学者剧本<br>本地单机 · 人工操作</p>
+</aside>
+<main>
+<div class="meta"><span>设计方案　/　双方实时辅助</span><span>2026 年 12 月 12 日</span></div>
+<header id="overview">
+  <div class="kicker">FIRST STEPS　·　FS-01G</div>
+  <h1>双方实时决策助手</h1>
+  <p class="lead">建议采用<strong>按玩家所见搜索行动、用规则内核验证后果、靠自对弈学习选招</strong>的方案。助手持续比较每一步对整局胜负的影响。证据足够时，只提示当前玩家一个具体行动。</p>
+  <div class="path" aria-label="从观察到行动的四个步骤">
+    <div><small>01</small><b>读本席记录</b><span>分清公告、自己的牌与队友约定</span></div>
+    <div><small>02</small><b>重放可能局面</b><span>让同一份剧本解释全部已知经历</span></div>
+    <div><small>03</small><b>比较行动</b><span>预测真人回应，试走后续轮回</span></div>
+    <div><small>04</small><b>核实再提示</b><span>另取样本复查，证据不足就等待</span></div>
+  </div>
+  <div class="first-link"><a href="../../products/decision/index.html">打开基础决策器 ↗</a><a href="#implementation">程序怎样选招 ↓</a><a href="#first">初版范围 ↓</a><a href="#playtest">试玩清单 ↓</a><a href="#division">各阶段分工 ↓</a></div>
+</header>
+<section id="first">
+<span class="num">初版　/　标准 FS-01G · 待人类验收</span>
+<h2>从初学者剧本开局，直到整局结算</h2>
+<p>双击<a href="../../products/decision/index.html">基础决策器</a>，在主人公共享与严格分席中选一种，开始本机对局。最多 3 轮，每轮 3 天，第三天预定事件为「自杀」。开局和轮回之间可以商议，轮回中禁止商议。FS 没有最终决战。</p>
+<div class="roles">
+<div><span class="eyebrow">已实现　/　双方独立</span><h3>由玩家操作每一步</h3><p>剧作家可看私密剧本，盖牌时获得一组三张的建议。主人公从队长起逐席操作。共享模式试算剩余席位的组合，严格分席只看本人的手牌、公开落点和已翻开的历史。轮前可约定某天由一人负责禁止密谋。</p></div>
+<div><span class="eyebrow">你来判断　/　人工试玩</span><h3>关注提示时机和行动质量</h3><p>无需准备剧本、安装环境或训练模型。请试用双方的提示，留意是否来得及、目标是否清楚、交接时是否有残留。若某一步不合理，记下轮次、日期、席位和走法，便于复现。</p></div>
+</div>
+<h3>这版如何得到建议</h3>
+<ol>
+<li><b>裁判与推演分开。</b> <a href="../../apps/web/src/decision/game.worker.ts">裁判线程</a>持有真实剧本和内核状态，负责验证提交、自动结算及换席。<a href="../../packages/decision/src/first-game.ts">席位输入</a>按当事人可见内容产生。换席时清除旧视图和计算线程。单机遮挡用于正常轮流操作，查看本地文件或开发者工具仍可能看到剧本。</li>
+<li><b>求解器 1 复原局面。</b> 剧作家按已知剧本重放。主人公从公开名单和可见经历出发，从多个联合配置域交错抽样。<code>LiveKnowledge.queryConfiguration</code> 核验已结束的记录，再按已知位置补全当天未翻开的牌。用重建局面的当事人视图、已知选择和菜单核对当前输入。没有完整匹配时不出招。</li>
+<li><b>正向执行至胜负。</b> <a href="../../packages/decision/src/first-search.ts">基础搜索</a>对盖牌提出至多 6 组候选，对能力、顺序、目标、拒绝和结束阶段比较合法选项。同一次比较共用起点和随机种子，模拟到整局胜负。已公开的重复走法和本轮约定只影响抽样倾向。</li>
+<li><b>核对当前席位的选择。</b> 默认每批 4 组试算。一个方案累计领先、有取胜样本且连续两批领先或并列时，可以提示。主人公共享盖牌时，若比较过不同的首牌或目标，最近四批各有获胜样本，且各批和累计的所有领先方案对本席的牌和目标都一致，也会提示这一步。后续席位按实际出牌重新推演。</li>
+<li><b>有分歧时自动追加试算。</b> 前四批未能确定建议时，沿用已核验的记录和比较结果继续推演，最多 12 批。仅一个合法菜单选项时直接显示。记录无法还原、样本不足、分支未结算或到达上限仍未稳定时不提示。重新计算会换一批样本，不改变玩家已选内容。</li>
+</ol>
+<div class="callout" id="playtest"><b>第一次试玩</b>
+<ol>
+<li>选择共享模式，开始对局并进入第 1 轮。确认轮到剧作家，再揭开局面。点击「一键采纳建议」直接提交建议的三张牌，或手动选择三张牌和三个不同目标。</li>
+<li>把设备交给主人公。确认只能看见剧作家的落点。改走另一手，观察后续提示与公开结算。</li>
+<li>重开并选严格分席，登记一项配合约定。每位主人公确认自己的席位后再揭开，检查上一席牌面和提示是否隐藏。</li>
+</ol>
+<p class="note">进度只保留在当前页面。刷新或关闭页面将结束本局。</p></div>
+<details><summary>自动检查与适用范围</summary>
+<p><code>pnpm check:decision</code> 覆盖<a href="../../tests/decision/first.test.ts">初学者剧本</a>和<a href="../../tests/decision/basic.test.ts">原先的两道回归题</a>。<code>pnpm test:decision:gui</code> 重新生成单文件并用浏览器检查共享模式走完三天、严格分席连续三轮失败、换席和手动操作，以及连续采纳到第 2 轮第 1 天后主人公 2 的建议与提交。人工体验待验收。</p>
+</details>
+<p class="note">本次仅实现标准 FS-01G。搜索有抽样上限，未穷举所有盖牌，提示不能证明必胜。下文的通用 FS、BTX、周年配置、求解器 4、真人强度估计和自对弈训练都属于后续设计。保留两道题作为算法比较和回归依据。</p>
+</section>
+<section id="implementation">
+<span class="num">实现详解　/　有限试算已完成 · 通用助手待开发</span>
+<h2>程序怎样从几千组出牌中选出一步</h2>
+<p>以 <a href="#btx">BTX 第二天的局面</a>为例。三名主人公共享视野，p1 先出，p2 随后，p0 最后。先固定 p0 在学校版图放横向移动，给前两席留出其余 8 个位置。程序从手牌和合法目标自动生成 p1 的 8 × 8 种选择，落点确定后，再生成 p2 的 8 × 7 种选择。<strong>共 3,584 组配合，分别在两份剧本中试走，共 7,168 次。</strong></p>
+<table class="numbers"><thead><tr><th>甲的结果</th><th>乙的结果</th><th>配合数量</th></tr></thead>
+<tbody>
+<tr><th>本轮获胜</th><td>本轮获胜</td><td class="win">16</td></tr>
+<tr><th>本轮获胜</th><td>进入最终决战</td><td>420</td></tr>
+<tr><th>进入最终决战</th><td>本轮获胜</td><td>204</td></tr>
+<tr><th>进入最终决战</th><td>进入最终决战</td><td>2,944</td></tr>
+</tbody></table>
+<div class="callout"><b>程序找到了一种原先四个选项里没有的走法。</b> p1 把巫女从神社纵移到学校，p2 给职员友好 +1。学校从两人变成三人，杀人狂失去独处条件。职员从 2 枚友好升至 3 枚，时间旅者也失去发动条件。两份剧本都直接获胜。</div>
+<p>16 组可以归为四种移动方式，分别是横移转校生、横移女学生、纵移巫女或纵移女学生。每种都搭配给职员友好 +1 或 +2，再交换 p1、p2 的分工。这给验收提供了一个明确标准。限定本题时，选中其中任一组都能达成双胜，不能只给原先写下的一手打满分。</p>
+<details><summary>实测范围、耗时与如何复现</summary>
+<p>沿用下方 BTX 两份开局和前一天的选择。程序逐项核对第 2 天 p1 行动前、每种 p1 出牌后两份主人公共享视图相同。固定剧作家三张牌和 p0 出牌，遍历 p1、p2 的实体手牌与互斥目标。后续任意能力一律放弃，唯时间旅者能发动时即发动。通过 <code>advanceSearchBranch</code> 从各自状态向前走，到直接获胜或首次进入决战结束。单线程一次遍历约 25 秒。再用普通 <code>advance</code> 从开局重走 16 组在两份剧本中的全部 32 条路径，均确认主人公直接获胜。</p>
+<p>这是给定剧本对和指定后续打法下的离线试算。剧作家其他暗牌、其他可能剧本和不同后续选择仍需另算。进入最终决战仍有获胜机会。表中数量既不能当作胜率，也不能据此宣布实战必胜。约 25 秒包含固定题的分支推进，未测通用助手的响应时间。</p>
+</details>
+<h3>从试算到实战，按五个接口实现</h3>
+<p>以下是拟新增的 TypeScript 接口，结合初学者剧本的实现逐步扩展到任意受支持的开局。一次调用只服务当前决策者。真实对局由原有宿主管理，搜索线程拿到的是本席输入和自己重建的候选局面。</p>
+<table class="stack"><thead><tr><th>拟建接口</th><th>读取和产生什么</th><th>最先验证什么</th></tr></thead>
+<tbody>
+<tr><th><code>readSeat</code></th><td>从正常端口按白名单复制可见字段，生成席位历史、合法菜单、约定和版本标识。严格分席须在产生观察时区分持有者，连手牌差分和选择回执一起处理。</td><td>在分席模式只换队友暗牌，序列化后的本席输入应逐字节相同。剧作家可看自己剧本，不能看主人公暗牌。</td></tr>
+<tr><th><code>restoreWorlds</code></th><td>先用两题的有限候选集合，随后由求解器联合约束提出配置。用 <code>initialize</code> 和合法选择重放，核对到本席当前节点。产出可继续执行的分支和覆盖说明。</td><td>先筛去与历史冲突的解释。漏查分支时报告未完成，禁止用真实隐藏状态替补。</td></tr>
+<tr><th><code>propose</code></th><td>从 <code>Decision.options</code> 或 <code>cardPlacement</code> 生成合法选择。剧作家按整组生成，共享模式组合剩余队友牌，分席只为自己选。</td><td>同一观察下，各候选局面必须试同一动作。若合法菜单不一致，先查明投影或还原问题。</td></tr>
+<tr><th><code>evaluate</code></th><td>在每条模拟分支上使用自己的命令版本，调用 <code>advanceSearchBranch</code>。暂停用 <code>resume</code>，遇到别人的选择就用那一席的视野模拟回应。汇总整局结果和未完成分支。</td><td>模拟后真实盘面与父分支保持原样。重放时用普通 <code>advance</code> 核对结果，避免快速路径改变规则。</td></tr>
+<tr><th><code>publish</code></th><td>核对版本、证据范围、反制和复查结果。只向界面返回等待、无法判断或一条当前 <code>Choice</code>。不发送候选剧本、未来队友指令或决战答案。</td><td>换席、实际出牌或约定改变时撤回旧建议。旧任务即使晚到也不显示。</td></tr>
+</tbody></table>
+<h3>计算结果怎样变成一句提示</h3>
+<pre><em>每次收到本席的新观察</em>
+  取消上一任务，读取当前席位的可见输入
+  如果是提前决战、投票或身份作答，清空提示并结束
+  恢复相容的局面，生成当前可选的动作
+  对每个候选动作，在同一批局面中试走
+    新观察尚未出现时，决策相同
+    新观察出现后，按可区分的历史分别选择下一手
+  用独立局面复查领先行动及关键反制
+  仅当任务仍有效且复查通过，将当前一步交给界面
+  继续补充局面与行动，直到玩家操作或主动停止</pre>
+<p><b>共享模式。</b> 如果选中巫女这组，p1 只看到「纵向移动 → 巫女」。p1 实际提交后才为 p2 重新计算。若 p1 改给职员加友好，原计划失效，p2 可以改为移动。<b>严格分席。</b> p2 只能看到 p1 的公开落点和有效约定。即使内部已经模拟过那组配合，也不能把队友盖下的牌当成已知。</p>
+<p><b>剧作家。</b> 在 <a href="#fs">FS 原地单禁</a>的行动结算阶段，菜单只有放弃和发动邪教徒。实际展开随后传谣人的选择，放弃后的两条路径均为主人公胜，发动后的两条均为剧作家胜。这一节点可直接提示「发动男学生的邪教徒能力」。小菜单直接算清，大菜单才需要按优先级持续搜索。</p>
+<p class="note">程序上先保留这套枚举方法作为小题参照。上线的搜索按批次增加组合，离线训练学哪些组合应先展开。用同一批题和相同计算量检查能否更早发现好招，并在新剧本上验证。具体见<a href="#planning">选招算法</a>和<a href="#gate">建议发布条件</a>。</p>
+</section>
+<section id="cases">
+<span class="num">01　/　已用当前正向内核核对</span>
+<h2>两道题决定算法怎么选</h2>
+<p>下方可以切换行动，对照已经运行过的结果。两题都从合法开局推进，表内固定了部分选择。上节的扩展试算验证了更多合法行动，通用助手从真实观察还原局面并发布建议的能力仍待开发。</p>
+<article class="case" id="btx">
+<div class="eyebrow">BTX　/　同一份可见记录</div>
+<h3>移动女学生，还是给职员增加友好？</h3>
+<p>最后一天，学校只有女学生和刚登场的转校生，都市里的职员有 2 枚友好。剧作家把三张牌盖在版图上。下面两份剧本在主人公行动前的可见记录完全相同，但会导致失败的原因不同。</p>
+<div class="choices" role="group" aria-label="切换 BTX 主人公行动">
+<button type="button" aria-pressed="false">两项都不做</button><button type="button" aria-pressed="false">只移女学生</button><button type="button" aria-pressed="false">只加友好</button><button type="button" aria-pressed="true">两项都做</button>
+</div>
+<output class="answer" aria-live="polite">把女学生横移到都市，同时给职员友好 +1。甲、乙均在本轮直接获胜。在分席模式中，助手还要考虑队友是否会配合。</output>
+<table>
+<thead><tr><th>主人公的配合</th><th>甲 · 关键人物</th><th>乙 · 时间旅者</th></tr></thead>
+<tbody>
+<tr><th>两项都不做</th><td>进入最终决战</td><td>进入最终决战</td></tr>
+<tr><th>只移女学生</th><td class="win">本轮获胜</td><td>进入最终决战</td></tr>
+<tr><th>只给职员友好 +1</th><td>进入最终决战</td><td class="win">本轮获胜</td></tr>
+<tr class="picked"><th>两项都做</th><td class="win">本轮获胜</td><td class="win">本轮获胜</td></tr>
+</tbody></table>
+<p class="note">两项都不做时，连进入最终决战后的主人公团队视图都相同。若在两个隐藏剧本里分别找最佳回应，再把结果相加，就会高估玩家在翻牌前能做的事。对应 <a href="../../facts/data/faq/b74b5713efc174f9.json">FS / BTX FAQ 第 20 行</a>。</p>
+<details><summary>展开核对两份剧本与 8 条实测路径</summary>
+<p>标准 BTX，1 轮 2 天，p0 队长，允许商议，无事件。两份都用「潜伏的杀人狂」和「因果线」。转校生是第 2 天登场的杀人狂，巫女是亲友。甲为「和我签订契约吧！」，女学生是关键人物，职员和医生是平民。乙为「改变未来」，女学生是平民，职员是时间旅者，医生是邪教徒。</p>
+<p>从开局进入首轮。两天剧作家都放横向移动到医院版图、纵向移动到都市版图、不安 −1 到学校版图。第 1 天 p0 给职员友好 +2，p1 横移医院版图，p2 纵移都市版图。第 2 天 p1 横移女学生或医院版图，p2 给职员友好 +1 或纵移都市版图，p0 横移学校版图。任意能力均放弃，唯乙的时间旅者能发动时就发动。</p>
+<p>第 2 天第一位主人公出牌前，两份剧本逐席比较的视图以及两份团队视图分别相等，观察各 29 条。这里核对的是现行工程投影，分席隐私另行验收。实测仅包含列出的两份剧本和行动，未证明其他候选都已排除。</p>
+</details>
+</article>
+<article class="case" id="fs">
+<div class="eyebrow">FS　/　相同落点，换一张牌</div>
+<h3>学校需要防密谋，为什么两张禁止牌更危险？</h3>
+<p>学校里的男学生是邪教徒。剧作家在学校盖了密谋 +2。主人公在学校放「禁止密谋」，另外两张分别给男学生和医生。移动先结算，随后才判断邪教徒能否干预学校。</p>
+<div class="choices" role="group" aria-label="切换 FS 主人公行动">
+<button type="button" aria-pressed="false">原地单禁</button><button type="button" aria-pressed="true">横移后单禁</button><button type="button" aria-pressed="false">横移后双禁</button>
+</div>
+<output class="answer" aria-live="polite">男学生横移至都市，仍可发动邪教徒能力，但范围已离开学校。学校的唯一一张禁止密谋生效。</output>
+<table><thead><tr><th>主人公的配合</th><th>邪教徒发动</th><th>邪教徒放弃</th></tr></thead>
+<tbody>
+<tr><th>原地单禁</th><td class="loss">剧作家胜</td><td class="win">主人公胜</td></tr>
+<tr class="picked"><th>横移后单禁</th><td class="win">主人公胜</td><td class="win">主人公胜</td></tr>
+<tr><th>横移后双禁</th><td class="loss">剧作家胜</td><td class="loss">剧作家胜</td></tr>
+</tbody></table>
+<p class="note">剧作家在第一行应发动，后两行这项选择不改变胜负。主人公须联合比较出牌，分席时尤其要估计队友是否也会用禁止密谋。固定暗牌下的结果不能直接当作未知暗牌下的保证。</p>
+<details><summary>展开核对固定落点与 12 条重放</summary>
+<p>标准 FS，1 轮 1 天，p0 队长，允许商议，无事件。「守护此地」与「开膛者的魔影」。男学生是邪教徒，巫女是传谣人，偶像是关键人物，医生是杀人狂。剧作家给学校密谋 +2、医生不安 −1、巫女禁止友好。</p>
+<p>p0 对男学生用不安 −1 或横向移动，p1 固定在学校禁止密谋，p2 对医生用禁止移动或禁止密谋。三行各展开邪教徒和传谣人的后续选择，每行 4 条。12 条重放均与原输入和公告一致。学校留有 2 枚密谋时剧作家胜，留有 0 枚时主人公胜。</p>
+</details>
+</article>
+</section>
+<section id="scope">
+<span class="num">02　/　已确定的产品范围</span>
+<h2>一台电脑轮流看，开局选定视野</h2>
+<p>初版仅支持标准 FS-01G。扩展目标覆盖 FS、BTX 的标准与周年配置，面向引擎可执行的合法剧本。剧本编号只用于建立测试局。每次只给当前有选择权的玩家看建议，玩家自行操作。切席先清屏遮挡，再由下一席自行揭开。已经看到的秘密无法收回，因此同局不切换视野模式。</p>
+<table class="stack">
+<thead><tr><th>决策者</th><th>可用于决策的信息</th><th>怎样给建议</th></tr></thead>
+<tbody>
+<tr><th>剧作家</th><td>完整剧本、自身手牌和已作选择、已知结算、公开记录。主人公盖牌只见持有者和位置。</td><td>一次提示完整出牌组合。其余时点提示发动、拒绝、目标、顺序或停止，并考虑此举会暴露什么。</td></tr>
+<tr><th>共享模式</th><td>沿用工程的主人公共享视野，三席共享本方手牌、暗牌和选择。此模式放宽了桌游的暗牌限制。</td><td>联合规划剩余席位的配合，按队长顺序逐人提示当前一步。实际选择不同就重算余下步骤。</td></tr>
+<tr><th>严格分席</th><td>遵守桌游持有者权限，保留本人选择、公众可见状态和合法收到的约定。队友手牌变化不能泄露盖牌。</td><td>只决定自己的动作。队友由独立策略模拟，不能按当前席位的私有信息替队友规划。</td></tr>
+</tbody></table>
+<h3>覆盖所有需要判断的实际操作</h3>
+<p>包括盖牌、任意能力的发动与先后、目标和分支、强制效果中需要选择的部分、友好能力的声明与拒绝、事件选择、跳过和结束阶段。以引擎当前 <code>Decision.actor</code> 为准。事件默认由剧作家选目标，明确交给队长时随权限切换。自动结算和唯一的流程确认无需出招。</p>
+<p><strong>提前决战的提议、投票与身份作答一律不提示。</strong>进入这些流程后隐藏旧建议。查明身份只有在帮助赢下整局时才有价值。玩家始终可以继续操作，不必等系统完成推演。</p>
+<h3>短约定只影响配合预期</h3>
+<p>允许商议时，可记录「第 2 天由 p1 负责学校禁密」一类约定，字段包括发言席、接收席、适用轮日、行动意向、目标及撤销时间。只有接收者的策略能读取。禁止轮内商议的剧本只在合法窗口录入，已传达的约定按期限保留。翻牌后以实际行动为准，未履行的约定不构成规则矛盾。</p>
+<div class="callout"><b>每次只采纳当前一步。</b> 点击「一键采纳建议」后立即提交显示的行动，无需再次确认。剧作家盖牌时一次提交三张，主人公只提交当前席位的一张。能力、目标和是否结束阶段也可逐步采纳。建议不会覆盖手动选择，未完成推演或暂不推荐时不显示采纳按钮。单机遮挡可避免误看，无法防止主动检查本地文件或内存。</div>
+</section>
+<section id="belief">
+<span class="num">03　/　局面还原</span>
+<h2>用一段完整经历解释当前盘面</h2>
+<p>系统要回答的是「哪些合法开局和行动历史能走到我眼前这一步」。同一个公开盘面，可能对应不同的身份组合、当事人、剩余能力次数和暗牌。每个用于试走的样本必须带着这些信息一起向前推进。</p>
+<ol>
+<li><b>固定输入边界。</b> 取规则版本、模组与周年开关、公开表、当前席位、观察序列、已知选择及合法菜单。记录公开名单是否完整。神灵或转校生尚未出现时，不能擅自把当前在场者当成完整名单。禁止读取真实剧本名、测试夹具编号、全局随机种子或调试轨迹来缩小主人公的范围。</li>
+<li><b>按联合约束提出候选。</b> 从正向 <code>RulePack.setupRules</code> 取得主副线、身份配额与适配条件，联合分配角色、事件当事人、登场参数和周年身份。保留条件、互斥和关联。剧作家固定自己已知的剧本，补全对方未公开的选择。当前席位已确认的选择必须原样重放。</li>
+<li><b>沿时间推进。</b> 从合法开局用同一内核重放，按完整的同时结算组核对本席公告。只在对应窗口完整闭合后使用缺失证据。到达当前节点时，还要核对阶段、行动者、合法菜单、手牌与本席完整视图。符合公告前缀却停在更早节点的路径仍需继续查。</li>
+<li><b>保留能继续执行的样本。</b> 保存可恢复的引擎分支、已匹配位置、隐藏行动历史和样本来源。新公告到达时优先延伸旧样本，删掉与新证据冲突的路径。样本集耗尽就从最近可靠检查点重新补全。抽样没找到解释时显示待核验，只有确证无解才报告矛盾。</li>
+</ol>
+<h3>现有求解器各承担哪一段</h3>
+<table class="stack"><thead><tr><th>现有组件</th><th>可以直接复用</th><th>决策层还要做的工作</th></tr></thead>
+<tbody>
+<tr><th>求解器 4</th><td><a href="../../packages/engine/src/solver4/session.ts">checkJoint / beginJointCheck</a> 检查联合条件与排除依据。保留证据版本、假设、覆盖范围和未决项。</td><td>只在前提、观察者和证据范围都匹配时采用已核验的排除。未排除、局部赋值、任务结束均不足以证明有完整经历。分席不能直接复用含队友暗牌的团队结论。</td></tr>
+<tr><th>求解器 1</th><td><a href="../../packages/engine/src/runtime/knowledge-live.ts">queryConfiguration</a> 核验指定配置，完整枚举结束时可取配置集合。</td><td>配置还缺少当前可续跑的隐藏状态。首条解释也不能代表全部可行路径。先用于小题核对和补样，避免实时等待全枚举。</td></tr>
+<tr><th>正向内核</th><td><a href="../../packages/engine/src/runtime/replay.ts">replay / enumerateChoices</a>、<a href="../../packages/engine/src/runtime/engine.ts">advance / resume</a> 与<a href="../../packages/engine/src/runtime/reference.ts">有限域参考搜索</a>。</td><td>新增按观察者恢复多条可执行历史的适配器。参考搜索的否定结论只对给定域有效。暂停就续跑，超时不计胜负。</td></tr>
+</tbody></table>
+<div class="callout warn"><b>盖牌期必须单独处理。</b> 现有<a href="../../apps/server/src/solver4-runner.ts">审阅页求解器 4</a>等统一翻牌再更新。助手沿用上一个已核验的观察前缀，把本次可见落点、本人已出牌和同阵营位置互斥作为增量条件，在合法牌库中无放回补全暗牌。不能把旧结果标成已覆盖当前盖牌，也不能提前翻牌。翻牌后按真实公告更新。</div>
+<h3>可能成立与更常见，分开记录</h3>
+<p>先按主副线、身份配置与事件分层取样，保留会改变最佳行动的少数分支。把抽样提案概率记入样本，按目标假设与提案之比修正权重。不能因为一份剧本容易生成、隐藏路径多或被重复抽中就认定它更常见。并行比较「主副线组合等权」与「合法配置等权」两种起始假设，均只在明示的有限范围内使用。未知范围单列，不给零概率。若换一组合理假设就会反转首选，先补查造成差异的分支。</p>
+<details><summary>开发细节 · 如何持续取得能重放的样本</summary>
+<p>从开局就维护少量带权的合法历史，提前计算下一次选择可能用到的分支。先选剩余取值最少的制作变量，每次赋值后传播联合约束，完整配置交给 validateSetup。逐个观察窗口向前过滤。已翻开的历史牌按实际牌面和目标直接重放，尚未翻开的三张牌按已知落点反推可用牌组。不要在每个决策点从第一天重新随机打到现在。</p>
+<p>每个闭合窗口缓存可恢复的检查点，保留未探索的备选来源。权重过度集中时，在各类败因内部重新抽样，另留一条不按权重淘汰的风险分支供找反例。风险分支不混进平均收益。需要换身份或改当事人时回退到最早受影响的节点，从合法初态重新验证受影响的经历。不能直接改当前盘面上的身份。</p>
+<p>第一版可用 <a href="../../packages/engine/src/runtime/knowledge-enumerated.ts">generateDomain</a> 在公示名单完整、参数有界的小局面做对照。仙人参数无公开上界、名单未完整披露或剧本只有未编译的特殊规则文本时，明确记录未覆盖范围，不补入真值。若该缺口可能改变首选，就暂缓建议。</p>
+</details>
+</section>
+<section id="planning">
+<span class="num">04　/　决策算法</span>
+<h2>按可见历史建树，在同一批局面里比较</h2>
+<p>采用<strong>以当前决策者为中心的信息集蒙特卡洛树搜索</strong>。每次模拟从一个通过重放的可能局面开始。搜索树只在该决策者能分辨的地方分叉。其他人从自己的视野作出回应。这样可以利用规则内核试走隐藏状态，同时保持玩家在未知情况下只能选一手的限制。</p>
+<pre><em>输入</em>　当前可见历史 H、合法行动、已核验样本、打法权重与冻结模型
+<em>循环</em>　直到真实行动发生、局面版本改变或玩家停止
+  从同一组样本中配对试走首选、备选和新发现的反制
+  在当前决策者的节点，用可见历史查树，按学习到的先验与试走成绩选招
+  在其他人的节点，重新生成其可见视图，由该席的策略做决定
+  交给正向内核推进，收取各自可见的公告
+  到终局记整局胜负，预算不足时保存分支或使用已验证的估值
+  将结果回传到经过的行动，用独立样本复核领先者
+<em>输出</em>　通过可靠性检查才显示一条建议，否则保持等待</pre>
+<p>树节点键包含规则摘要、模式、决策者、本席已知历史及约定、当前菜单和模型版本。模拟引擎用自己的命令版本。真实剧本、对方私有观察、完整状态指纹、样本编号都不能进入玩家策略键。模拟中的主人公也要从自己的历史独立推断，不能借用剧作家已知的真相。每条轨迹给其他席位各抽一种打法并保持连贯。</p>
+<p><b>只让当前决策者做深搜索。</b> 其他人的模拟回应用冻结的快速行为模型，在各自能看到的选择中取样，不递归启动另一棵深搜索树。用固定观察键缓存行动分布。只有当局面真的交到下一席，才为那一席重新进行持续搜索。这一步控制了多人跨轮推演的计算量。</p>
+<div class="split">
+<div><h3>剧作家如何选三张</h3><p>先提出能迫近败因、制造两处威胁、耗掉防牌、掩护真实意图的完整组合。保留放在版图上的虚张声势。有些牌直接效果相同，但落点会改变对方的猜测。给对手看三张牌的落点后，再估计他会怎样回应。生成组合的内部顺序不产生新观察。</p></div>
+<div><h3>主人公如何配合</h3><p>共享模式搜索合法的剩余整组，逐次按各席手牌与位置限制提交。若中途出现新观察就重新决策。分席模式只扩展本人的牌与目标，模拟队友时只给其所见。未翻开的牌先按可见落点估计，不能把配合意向当成已出手。</p></div>
+</div>
+<h3>稀缺计算优先给哪些行动</h3>
+<p>小菜单逐项试走，包含放弃、拒绝、改变顺序和继续。大菜单按访问次数逐步增加完整组合，初始可试用上限 <code>⌈2√(N+1)⌉</code>，N 为本节点访问次数。优先补入能改变当前结论的反制，再从策略提案和合法随机组合中扩展，让冷门行动仍有机会。只合并经核验在规则、后续手牌及各席可见结果上都等价的实体牌。</p>
+<p>树内按 <code>Q + c·P·√(1+N)/(1+n)</code> 分配试算。Q 是当前决策方的整局收益均值，P 是对合法动作归一化的策略先验，n 是该动作访问次数。c 和扩展速度用留出题校准。根部最终选择独立复查中预期整局胜算最好的行动。对手按普通真人建模，另安排强回应寻找漏洞。找到反制应修正对应风险，不能把每名真人都当成必定看穿。</p>
+<p><b>有些合法操作可以无限重复。</b> 例如友好能力被拒绝后可以再声明。若状态、可用资源与可获新信息均无变化，模拟时限制同一路径的空转，改试其他行动或标记未决。出现希望、位置变化或新信息时重新评估。遇到中断先完成已成立的同时效果及强制后续，所有结算交给内核。</p>
+<h3>局部战术与整局价值</h3>
+<p>对当前行动 a，先在每个样本中记录本方最终赢得整局为 1、失利为 0。按样本权重求均值得到当前模型下的选招分数。实际走到最终决战边界的分支用下方的内部成功机会代替作答。对于尚未完成的配对，不把较快结束的一侧单独计入比较。要是某种策略总让对手在下一轮识破，后续行动和胜负应直接体现这个代价。</p>
+<ul>
+<li><b>本轮有赢法时</b>，检查能否阻止所有已发现的失败途径，包括阶段末和轮回结束才判定的条件。能力可声明、被拒绝、成功但无变化分开试走。禁止密谋挡不住之后的主谋能力。</li>
+<li><b>本轮已难挽回时</b>，继续试走获取或隐藏情报的办法。结算轮末公开后再重置，保留本局记忆和明确的跨轮效果。BTX「因果线」让本轮结束时的有效友好可能换来下一轮 2 枚不安，不能给友好或线索一律加固定分。</li>
+<li><b>最后一轮失败时</b>，标准 FS 按现有内核判剧作家胜。BTX 内部估算全部身份回答正确的机会。若桌面约定另行打开 FS 决战，须先有正式的内核配置支持。模拟默认继续剩余轮回，不替玩家提出或表决提前决战。</li>
+</ul>
+<details open><summary>内部怎样估算最终决战，避免凭空知道答案</summary>
+<p>以<strong>模拟主人公团队届时可以合法汇总的记录</strong>重建候选，将每份样本投影成需回答的剧本初始身份向量。普通配置合并相同向量的概率质量。周年配置按判定接受的整组答案聚合，例如因果残片也接受平民。用正向判定逐份检查整组是否可通过，每份样本在一组作答内只计一次。不能拼接每个角色单独最常见的身份。</p>
+<p>对一组答案 g，以能整组通过的样本权重之和作为模型下的成功机会。取最大值可表示该假设下理想作答的上限。普通玩家则用不同模拟水平的作答分布加权，并在独立样本上评分。剧作家收益取相反方向。禁止用剧作家自己的唯一真剧本替主人公估值，也禁止用同一条样本既猜又判。内部只返回标量，界面和可见日志均不返回答案或提前进入建议。</p>
+</details>
+</section>
+<section id="people">
+<span class="num">05　/　本局适应</span>
+<h2>学会选好招，也要学会预测人</h2>
+<p>分开训练两类模型。<strong>选招模型</strong>学习哪些合法行动值得多算。<strong>行为模型</strong>估计某类玩家在当时更可能怎么选。用最强自对弈策略替代所有真人，会让剧作家低估误导的价值，也会让主人公过分依赖队友的完美配合。</p>
+<table class="stack"><thead><tr><th>可见信号</th><th>本局如何调整</th><th>不能推出什么</th></tr></thead>
+<tbody>
+<tr><th>剧作家盖在学校</th><td>先比较不同打法选择这一组落点的可能性。翻牌后再比较在这些落点下实际牌面的条件概率。</td><td>学校有牌不等于必有密谋。落点与翻牌不能作为两次独立完整出牌重复计分。</td></tr>
+<tr><th>友好能力遭拒</th><td>先用规则核对拒绝来源。只有样本中确实能自由选择拒绝时，才用它更新拒绝倾向。</td><td>强制拒绝无法证明玩家偏爱拒绝。同一公告可能来自多个隐藏原因。</td></tr>
+<tr><th>队友曾承诺禁密</th><td>把约定作为行动分布的条件。只在有权获知的实际行动揭晓后更新本局配合倾向。</td><td>未履行不等于规则不成立。看不到对方是否点击、参考或采纳了助手建议。</td></tr>
+</tbody></table>
+<h3>用少量观察更新打法，避免一手牌就给人定性</h3>
+<p>给每席维护一组权重。初始以普通水平为主，同时保留直接抢胜、防守、取证、隐藏信息、偏爱诱导、配合较弱及强搜索等模拟打法。对每条新观察 o，在相容历史中合计所有能产生 o 的隐藏行动概率。下式中的 w 同时绑定一条合法历史和一类打法。</p>
+<pre>新权重 ∝ 旧权重 × 观察 o 在该历史与打法下出现的可能性
+隐藏选择有多种解释时，合计各条互斥路径的概率
+抽样产生的路径，另外按提案概率修正
+归一化后，为仍合法的其他打法保留少量探索机会</pre>
+<p>本人已经选择的行动视为已知干预。强制流程只校验规则，不能用来学习偏好。用小幅更新和向初始分布回调限制过拟合。多次观察到精确反制，才逐步增加强策略比重。模型说某步罕见时仍保留规则上可行的解释。每方独立更新，换局清空个体记录，线上不改模型参数。</p>
+<p class="note">后续训练计划只用模拟玩家。现有审阅诊断混有测试操作、切席和完整引擎轨迹，未发现可直接校准真人行为的标注数据。因此「普通真人」是待检验的模拟假设，不能宣称已经测得真实玩家胜率。</p>
+</section>
+<section id="gate">
+<span class="num">06　/　可靠性</span>
+<h2>宁可等，也不拿临时首选凑数</h2>
+<p>建议区只有「推演中」「可建议」「当前无法判断」三种状态。玩家随时可以自己操作。模型排序、单条获胜路径、未完成的候选传播均不能直接生成建议。</p>
+<h3>先通过共同检查，再走两条路径之一</h3>
+<p>规则可执行、席位与版本一致、当前菜单合法、能复现已见历史。若名单或规则存在缺口，先检查缺口是否会改变建议。关键假设未经验证且可能改变选择时，继续核查或说明当前无法判断。</p>
+<div class="split">
+<div><h3>路径 A · 小范围完全核算</h3><p>剩余分支足够小时，覆盖全部相容历史、暗牌和合法回应。在玩家无法区分的节点强制采用同一决策。若找到覆盖所有情况的整局胜策，可立即给出对应一步。只覆盖有限测试集时，结论严格限于该集合。唯一合法的实质动作可用合法性直接确认。</p></div>
+<div><h3>路径 B · 样本足够且复查稳定</h3><p>通常用这一条。在搜索批次外重新取样，冻结候选和策略，让领先者与有竞争力的备选在相同局面、相同回应条件下配对比较。优先复核会翻转首选的威胁与少数分支，包括对手最直接的反制。未搜索过的合法行动仍可加入竞争。</p></div>
+</div>
+<h3>可直接试行的复查标准</h3>
+<ol>
+<li><b>覆盖。</b> 按当前可知的不同败因、暗牌反制、剩余次数与跨轮影响分层。每个会改变选择的已知层须有核验样本，或有明确的不可行依据。神灵尚未登场等未知项不能静默丢弃。发现新威胁就重新检查。</li>
+<li><b>独立性。</b> 将同一抽样根的重复续局视为一组，先合并组内结果。以组权重计算有效样本数 <code>(Σw)²/Σw²</code>。同一条隐藏历史重复模拟不能替代不同历史的覆盖。若确实只有一个已证实的局面，改核验不同独立回应，或直接穷举。</li>
+<li><b>稳定性。</b> 建议先在 32、64、128 等递增有效样本档检查。用新的成组样本分别复查两次，对每个竞争者估计「首选收益 − 竞争者收益」的配对差。两批首选一致、关键假设下无明显翻转，且差值的单侧下界高于 −3 个百分点，才允许显示。近似平手时以较少依赖队友、较少暴露关键信息作固定排序。若没有足够证据区分，继续计算。</li>
+<li><b>撤回。</b> 新证据、换席、约定变化、进入禁用流程或出现未解决的新反制时，先撤回再复核。计算期间到达的旧消息须丢弃。玩家无需确认建议，系统绝不代为执行。</li>
+</ol>
+<p class="note">32 与 3 个百分点是建议的启动参数，尚未用真人对局校准。工程上可在独立复查批次内按抽样根分层重抽，取配对差的第 5 百分位作经验下界。多次查看、多候选比较和模型误差都会影响它。它只用于筛选当前候选，不构成统计上的全局最优证明。开发时同时报告错荐率、没有建议的比例与等待时间，避免靠总是沉默通过验收。</p>
+<div class="callout"><b>面向玩家的输出边界。</b> 有足够证据就显示「建议给职员友好 +1」。证据仍不足时仅显示「正在核对其他可能」，不显示暂列第一的行动。若出现明确矛盾，指出第一个冲突的公开时点，不泄露隐藏来源。</div>
+</section>
+<section id="training">
+<span class="num">07　/　从第一版开始训练</span>
+<h2>隔夜自对弈，白天使用冻结模型</h2>
+<p>建议把实战提示放在可双击运行的本地界面内，由独立 Web Worker 后台计算。训练和批量评测使用 Node.js 多线程，复用同一个 TypeScript 内核。界面加载已经验收的模型，训练中断不影响当天使用。本机运行无需云服务或在线大模型。</p>
+<h3>为什么从小模型和行动排序开始</h3>
+<table class="numbers stack"><thead><tr><th>当前样例</th><th>剧作家首日组合</th><th>三席依次可选</th><th>标准 / 周年推进速度</th></tr></thead>
+<tbody>
+<tr><th>FS-01G</th><td>86,400</td><td>80 / 72 / 64</td><td>1,118 / 1,174 步每秒</td></tr>
+<tr><th>BTX-01G</th><td>118,800</td><td>88 / 80 / 72</td><td>1,100 / 1,034 步每秒</td></tr>
+</tbody></table>
+<p class="note">首日数量取标准配置，按实体牌计，两张不安 +1 分开计数。BTX 的 10 张牌选 3 张，分配到 11 个不同位置中的 3 个，得到 120 × 11 × 10 × 9。主人公共享联合出牌已有 88 × 80 × 72 = 506,880 种。如果把算力平均分给所有组合，就很难及时查清关键反制。</p>
+<details><summary>速度测量范围与复现方法</summary>
+<p>本机 i5-10600KF，6 核 12 线程，约 16 GB 内存，RTX 3070 8 GB。Node 22.22.1 单线程。用 <a href="../../tests/engine/official-harness.ts">officialScenarioSetup</a> 的首份 FS、BTX 样例和派生周年配置，预热各 5 局，再各测 24 局，种子从 20261212 连续递增。每局以 initializeDiscussion 开始，优先 continue，其他选择用<a href="../../scripts/comprehensive/random-choices.ts">现有随机驱动</a>，通过 advanceSearchBranch 推进，到胜负或首次 guess 即停。四组依次为 FS 标准 556 步 / 497 毫秒，周年 556 / 474，BTX 标准 1,155 / 1,050，周年 1,158 / 1,119。</p>
+<p>此为短时规则推进测量，包含初始化和选取测试动作，未测历史重建、搜索、训练或 UI 延迟。随机驱动的猜测分支读取真实身份，实验在该分支之前停止。禁止直接拿它作公平对手。</p>
+</details>
+<h3>一晚如何形成可评估的新版本</h3>
+<table class="stack"><thead><tr><th>按 8 小时举例</th><th>运行内容</th><th>保留的数据</th></tr></thead>
+<tbody>
+<tr><th>0～0.5 小时</th><td>检查规则摘要、版本和视野隔离。测 2、4 个常驻工作线程的吞吐与内存。载入上个可用模型，首夜用能合法走完整局的基础策略启动。</td><td>种子、线程数、规则版本、剧本分组、对手版本和断点。</td></tr>
+<tr><th>0.5～5 小时</th><td>按模组、周年、视野、轮日和败因分层生成合法剧本。将直接防守、抢胜、试探、误导、配合不稳定及历代强策略混合对弈。少量关键节点用较深搜索重新标注。</td><td>当时可见输入、候选动作、实际选择、搜索分布、整局结果。当前决策点之后的信息只能作监督标签。</td></tr>
+<tr><th>5～6.5 小时</th><td>训练行动排序、整局估值与分风格行为预测。先在 CPU 上用小型线性模型或浅层网络。数据足够后，若拟合耗时显著，再用显卡批量训练。</td><td>候选权重、特征版本、各模组和模式的误差、策略快照。</td></tr>
+<tr><th>6.5～8 小时</th><td>固定对手、剧本、种子与计算量，新旧版本做配对测试。分别替换排序、估值和行为模型，查出强度与耗时变化来源。</td><td>评估结果与可回退版本。证据不足保留旧模型，下次从断点继续。</td></tr>
+</tbody></table>
+<h3>具体训练对象</h3>
+<ul>
+<li><b>策略排序。</b> 输入本席观察、角色属性和可见计数、事件倒计时、手牌、已知目标限制及合法候选。共享一套角色与区域编码，分别训练剧作家与主人公的评分参数，区分分席与共享模式。先评单张牌与位置，再加整组交互项，学习重复禁密、移动与后续能力的联动。用深搜相对成绩与访问分布监督，给随机合法组合留出探索名额。</li>
+<li><b>整局估值。</b> 以本方最终胜负为标签，分轮次、模组和模式检查预测误差。先用完整续局建立参照。验证前估值只做排序，验证后才可用它缩短深层推演。可靠性复查保留完整续局样本，防止同一模型给自己作证。</li>
+<li><b>行为预测。</b> 学习每类模拟玩家从自己看到的行动集合中会怎么选。用未参加训练的打法组合检验翻牌预测、拒绝倾向及本局调整效果。即使模拟预测准确，也不能外推成真人准确率。</li>
+</ul>
+<p class="note">八小时是计划预算，未承诺每晚一定得到更强模型。建议初始 4 个训练线程，按内存和实测速率调整。TypeScript 负责规则、搜索和线上推理。若后续使用 Python，限于根 uv 环境内的离线拟合与权重导出，须验证同一批输入的 TypeScript 推理结果。本次未安装训练依赖。</p>
+</section>
+<section id="build">
+<span class="num">08　/　工程落点</span>
+<h2>先打通一条可核对的决策路径</h2>
+<p>推荐新增独立 TypeScript 工作区 <code>packages/decision</code>。正向内核掌握如何结算，决策包掌握如何选招，界面只消费本席结果。以下接口和路径均为拟建内容。现有 <a href="../../packages/engine/src/runtime/model.ts">RuleProgram、Ability、Step、ChoiceSpec、Condition、Value、Selector、Effect</a>、制作规则与常驻特性继续作为唯一可执行规则来源。</p>
+<table class="stack"><thead><tr><th>建议位置</th><th>实现责任</th></tr></thead>
+<tbody>
+<tr><th><code>packages/contracts</code></th><td>增设 AdviceInput 与 AdviceResult，复用 <a href="../../packages/contracts/src/game.ts">Decision、Choice、Observation</a>。输入包含规则摘要、模式、本席历史、可见菜单、合法约定和局面版本。输出只含状态、版本、可选的一步与简短理由，排除猜测、提议及投票。</td></tr>
+<tr><th><code>packages/engine</code></th><td>保留共享视图，新增持有者专用的手牌、盖牌、选择回执与观察序列。同步处理 <a href="../../packages/engine/src/runtime/ports.ts">project</a>、<a href="../../packages/engine/src/runtime/engine.ts">recordCardSubmission / recordChoiceCompletion</a>、回放和版本号。用可见事件重编号，切断私有选择从菜单、历史或缓存键外泄的路径。</td></tr>
+<tr><th><code>packages/decision</code></th><td>分开实现历史重建、候选采样、策略、搜索、行为更新和建议复核。模拟宿主持有自己重建的完整分支。玩家策略只收该席投影。输入不能是审阅用途的 <a href="../../apps/server/src/review-game.ts">inspectMastermind 或 engineTrace</a>。剧作家从正常端口获得已知剧本和本人记录。</td></tr>
+<tr><th><code>apps/web/src/offline</code></th><td>沿用<a href="../../scripts/review/build-local.mjs">单文件封装</a>，独立建议 Worker 与求解器分时运行，切换席位销毁上席输出。实战入口隔离调试面板、暗牌检查、剧本真值和诊断导出。在可信宿主侧过滤后再送到该席建议线程。</td></tr>
+<tr><th><code>scripts/decision</code><br><code>tests/decision</code></th><td>Node 常驻线程池做训练、冻结模型评测和回放。由根 pnpm 工作区管理，新增依赖写入使用方。训练的全知裁判数据与可见特征分开存放。只保留可复现实验所需的配置、种子、模型版本和失败样例。</td></tr>
+</tbody></table>
+<h3>推荐的运行约束</h3>
+<pre><em>任务标识</em> = 本局标识 + 规则摘要 + 模式 + 接收席 + 本席 revision
+         + decisionId + 可见历史摘要 + 约定版本 + 策略版本
+<em>计算过程</em> = 还原样本 → 比较动作 → 独立复查 → 等待或提示
+<em>立即取消</em> = 局面更新、接收席变化、进入不建议的流程、玩家停止</pre>
+<p>任务标识只用于校验消息归属，不能让无关的局号改变策略。搜索种子与排序按公开配置和可见前缀确定。每小批结束时检查取消信号，相同输入可继续计算，明确过期的结论直接丢弃。内存达到预算时优先回收旧树和可重建状态，保留原始观察与未覆盖分支标记。后台持续计算不等于无限增长内存。</p>
+<h3 id="division">从初学者剧本到通用版本，谁负责什么</h3>
+<p>你负责实际游玩体验和产品取舍。Codex 负责把反馈变成可复现的测试，完成设计、编码、测量、修复和交付。阶段 1 已交付。阶段 2 和 3 已在初学者剧本接通，后续需要扩大覆盖并验证强度。阶段 4 和 5 属于扩展计划。</p>
+<table class="stack ownership">
+<thead><tr><th>阶段</th><th>交给 Codex 的工作与交付物</th><th>你需要参与的部分</th></tr></thead>
+<tbody>
+<tr><th>1 · 初学者剧本</th><td>按<a href="#first">第一项任务</a>交付本地测试页。报告双方选招、视野隔离、证据不足时等待、改选与切席的自动检查结果。</td><td>拿到页面后按<a href="#playtest">试玩清单</a>试用，反馈影响操作的地方。</td></tr>
+<tr><th>2 · 还原局面</th><td>从公开开局生成并补全合法历史。在小剧本中与独立枚举逐条核对候选、联合关系、结论依据和可执行历史。交付差异报告及缺口清单。</td><td>无需逐条校对。若规则正文、裁定与正向结果仍有无法消解的冲突，Codex 列出具体局面、两种后果及建议，再由你裁定项目口径。</td></tr>
+<tr><th>3 · 全局选招</th><td>先用同批样本平均试算，再接入信息集搜索、整组三牌、反制、能力选择、跨轮推演和建议复查。交付同一局面下的基线对照，包含未给建议的原因。</td><td>用自己熟悉的打法试走。指出不合常理或错过时机的建议，无需手算胜率或提供程序日志。</td></tr>
+<tr><th>4 · 自对弈与本局适应</th><td>基础策略和视野检查通过后即可启动。Codex 生成多风格对局，做短时试跑、断点恢复、隔夜训练与版本对比。用未见剧本比较无训练、无适应、均分算力三种基线，保留可回退模型。</td><td>实际跑整夜时留出本机空闲时段并保持供电。无需准备训练集、调参、盯进度或人工筛选模型。</td></tr>
+<tr><th>5 · 扩展验收</th><td>交付可双击的正式测试页及报告。覆盖 FS、BTX 各自标准和周年配置，在共享、分席模式下共 8 组，逐组测双方。明确列出回归通过项、限制、错荐率与等待时间。</td><td>分别体验主人公和剧作家，判断提示是否有用、等待是否可接受、换席是否安心，再决定是否接受这一版。自动检查不能代替你的体验判断。</td></tr>
+</tbody>
+</table>
+<p class="note">现有逐步行动草案与 BTX 自对弈草案保留为历史参考。当前方案支持共享与分席两种模式，玩家可以一键采纳建议或手动操作。证据不足时等待，后续计划加入自对弈。</p>
+</section>
+<section id="checks">
+<span class="num">09　/　交付判定</span>
+<h2>如何知道助手值得用</h2>
+<table class="stack"><thead><tr><th>验收项</th><th>最小测试与判定</th></tr></thead>
+<tbody>
+<tr><th>信息隔离</th><td>只改变本席看不到的身份或牌面，保持合法可见历史、菜单、种子和计算次数一致。逐一比较输入、权重、候选顺序、建议和说明。任何差异均需定位。严格分席换队友暗牌不改变建议，共享可变，剧作家两种模式均不得读取。切席后无残留，含撤销、回看和诊断入口。</td></tr>
+<tr><th>真实规则与联合推理</th><td>复现两道实战题，分别核实引擎后果与选招能力。FS 需发现邪教徒反制和双禁失效。BTX 在题设两份候选和四组出牌内，共享模式须识别能兼顾两支的组合。严格分席另测有约定、无约定与违约，不能假设完美协作。</td></tr>
+<tr><th>常驻与公告</th><td>BTX 平民有效不安 2 → 3 → 2，分别覆盖死亡、完整窗口未死亡、窗口未结束及原配杀人狂。对照初始和有效身份、条件所属副线和证据。黑猫触发蝴蝶效应虽无现象仍计事件，AI 只处理同名效果不计发生。亲友死亡后核对轮末公开和下一轮因果线。</td></tr>
+<tr><th>周年与最终决战</th><td>验证「超越世界线」授牌、希望与绝望的有效计数、希望压制无视友好、因果残片跨轮效果和接受平民答案。暂时转为杀人狂的平民按剧本初始身份估算。真实提前决战提议、投票和猜测时无任何建议，也不输出内部作答向量。</td></tr>
+<tr><th>可靠性与响应</th><td>用小型可穷举题测唯一胜着、多种等价胜着、新反制和确证无解。规则非法、泄漏、过期提示和虚报必胜均要求 0 次。固定记录测试缺样、单一高权重、补样、暂停和反复拒绝。按配置组分别报告首次可信建议的中位与第 95 百分位耗时、始终未出建议比例、错荐率和峰值内存。</td></tr>
+<tr><th>整局强度</th><td>按基础剧本家族划分训练与留出，周年变体、改名和衍生轨迹不得跨组。在固定对手与队友版本下，只替换一方的助手。比较同剧本、种子、算力的胜负差，按剧本聚合不确定性。另留陌生打法检验过拟合。只有目标侧稳定获益且另一侧和关键题未出现实质退步，才晋级相应模型。</td></tr>
+</tbody></table>
+<p>实现后运行 <code>pnpm check:rules</code>、<code>pnpm check:engine</code>、对应决策回归和 <code>pnpm test:review:local</code>。若变更求解器 4，额外在相同输入上对照修改前后的候选判断、联合关系和结论依据。出现差异时，依据规则正文与正向执行判定，修正并补回归。配置检查不能替代上述验证。</p>
+<div class="callout"><b>早期算法验证</b>包括 FS 12 条路径的重放、BTX 8 条示例路径的正向推进、两份 BTX 视图比对、首日组合计数和短时规则推进测量。另做 BTX 3,584 组配合的有限试算，用普通推进复查 32 条双胜路径。通用决策系统尚未实现。训练收益、推荐准确度、实际响应时间与真人体验均未验证，实战界面待人类验收。</div>
+<h3>规则与工程依据</h3>
+<ul class="refs">
+<li><a href="../../facts/AGENTS.md">本地规则入口</a>、<a href="../../facts/canonical/source-policy.md">来源约定</a>与<a href="../../facts/text/articles/156717aa7f6b1574.txt">完整流程</a>，重点见 §1–3 胜负和轮回、§4.1 同时结算、§4.3–4.8 行动与事件、§5 决战及 §6.8 披露。剧本明文特例须有内核支持才参与推演。</li>
+<li><a href="../../facts/text/modules/13222d412f58d5ab.txt">First Steps</a>、<a href="../../facts/text/modules/6145e115e8bfb5ab.txt">Basic Tragedy X</a>、<a href="../../facts/text/articles/cddea332129b696d.txt">十周年追加规则</a>。另见<a href="../../facts/data/faq/52aa3e48ed5a7549.json">病毒门槛</a>、<a href="../../facts/data/faq/c1751ebe10173c8d.json">拒绝后重试</a>与<a href="../../facts/data/faq/b344d15cced6c713.json">黑猫与蝴蝶效应</a>。</li>
+<li><a href="../../CONTEXT.md">项目术语与共享视野</a>、<a href="../../packages/contracts/src/solver4.ts">求解器 4 证据契约</a>、<a href="../../packages/engine/src/runtime/knowledge-history.ts">历史搜索</a>、<a href="../../tests/engine/knowledge-search-branch.test.ts">分支与普通推进的对照</a>。本页可离线阅读，仓内链接随项目目录生效。</li>
+</ul>
+<h3>算法取舍的参考</h3>
+<p class="note">用<a href="https://eprints.whiterose.ac.uk/id/eprint/75048/">信息集蒙特卡洛树搜索</a>处理同一观察下的选择约束，借鉴<a href="https://papers.nips.cc/paper_files/paper/2010/hash/edfbe1afcf9246bb0d40eb4d8027d90f-Abstract.html">部分可观察环境的在线规划</a>从可能状态抽样试走。此处对手与队友由行为模型模拟，得到针对这些模型的近似最优回应，不保证完整博弈均衡。<a href="https://arxiv.org/abs/2006.01855">Maia 的国际象棋研究</a>提供了把人类行动预测单独评估的先例，本项目仍需独立检验。</p>
+</section>
+<footer>惨剧轮回　/　双方实时决策助手实现方案　·　规则推演示例可离线切换，未连接真实对局。</footer>
+</main>
+</div>
+<script>
+const cases={
+  btx:[
+    '两份剧本都进入最终决战。连结果公告都相同，仅凭这一条记录不能确定死亡与失败之间的因果关系。',
+    '女学生离开学校，甲的关键人物存活。乙的职员只有 2 枚友好，时间旅者仍可在最终日发动。',
+    '乙的职员达到 3 枚友好，时间旅者失去此次发动条件。甲的关键人物仍和杀人狂独处。',
+    '把女学生横移到都市，同时给职员友好 +1。甲、乙均在本轮直接获胜。在分席模式中，助手还要考虑队友是否会配合。'
+  ],
+  fs:[
+    '男学生留在学校。剧作家可以发动邪教徒能力，学校得到 2 枚密谋。若放弃，唯一一张禁止密谋就会挡住这次出牌。',
+    '男学生横移至都市，仍可发动邪教徒能力，但范围已离开学校。学校的唯一一张禁止密谋生效。',
+    '两张禁止密谋落在学校和医生身上，仍会同时失效。无论邪教徒是否发动，学校都有 2 枚密谋。'
+  ]
+};
+for(const [id,messages] of Object.entries(cases)){
+  const box=document.getElementById(id),buttons=box.querySelectorAll('button'),rows=box.querySelectorAll('tbody tr');
+  buttons.forEach((b,i)=>b.addEventListener('click',()=>{
+    buttons.forEach((other,j)=>other.setAttribute('aria-pressed',String(i===j)));
+    rows.forEach((r,j)=>r.classList.toggle('picked',i===j));
+    box.querySelector('output').textContent=messages[i];
+  }));
+}
+for(const t of document.querySelectorAll('table.stack')){
+  const titles=Array.from(t.tHead.rows[0].cells,c=>c.textContent);
+  for(const row of t.tBodies[0].rows)for(const cell of row.cells)if(cell.cellIndex&&titles.length>2)cell.dataset.label=titles[cell.cellIndex];
+}
+const links=Array.from(document.querySelectorAll('nav a')),parts=links.map(a=>document.getElementById(a.hash.slice(1)));
+function mark(){
+  let idx=0;
+  parts.forEach((p,i)=>{if(p.getBoundingClientRect().top<=90)idx=i});
+  links.forEach((a,i)=>{a.classList.toggle('active',i===idx);if(i===idx)a.setAttribute('aria-current','location');else a.removeAttribute('aria-current')});
+}
+addEventListener('scroll',mark,{passive:true});mark();
+let originallyClosed=[];
+addEventListener('beforeprint',()=>{originallyClosed=Array.from(document.querySelectorAll('details:not([open])'));originallyClosed.forEach(d=>d.open=true)});
+addEventListener('afterprint',()=>originallyClosed.forEach(d=>d.open=false));
+</script>
+</body>
+</html>

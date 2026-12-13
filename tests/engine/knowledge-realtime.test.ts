@@ -172,8 +172,9 @@ test('closed loop-start window requires public effects; open windows and positiv
       phase: Observation['phase'],
       type: Observation['type'],
       data: Observation['data'],
+      completion?: Observation['completion'],
     ) {
-      const o = { sequence: n + 1, loop, day: 1, phase, type, data };
+      const o = { sequence: n + 1, loop, day: 1, phase, type, data, ...(completion && { completion }) };
       k.append([o], n++, n);
       const first = k.snapshot();
       k.append([o], n, n);
@@ -196,14 +197,15 @@ test('closed loop-start window requires public effects; open windows and positiv
     assert.ok(k.snapshot().rules.includes('因果线'));
     if (reported)
       receive(2, 'loop-start', 'character', { ...data, counters: { ...c.counters, paranoia: 2 } });
-    receive(2, 'day-start', 'boundary', { phase: 'day-start' });
+    receive(2, 'day-start', 'boundary', { phase: 'day-start' },
+      { scope: 'window', loop: 2, day: 1, phase: 'loop-start', interrupted: false });
     assert.equal(k.snapshot().rules.includes('因果线'), reported);
     assert.notEqual(k.snapshot().status, 'contradiction');
     if (!reported) assert.equal(k.snapshot().scope?.kind, 'mandatory-absence');
   }
 });
 
-test('anniversary requires a civilian overlay in validation and both solver domains', () => {
+test('anniversary converts exactly one civilian when a civilian slot exists', () => {
   const config: GameSetup = {
     ...setup,
     module: 'FS',
@@ -217,15 +219,18 @@ test('anniversary requires a civilian overlay in validation and both solver doma
   };
   const pack = compileOfficial('FS', true);
   const initial = initializeDiscussion(pack, config);
-  assert.ok(initial.diagnostics.some((d) => d.code === 'missing-anniversary-fragment'));
+  assert.deepEqual(initial.diagnostics, []);
   const legal = { ...config, y: '复仇的火种', x: ['流言四起'], anniversaryFragment: 'c',
     characters: config.characters.map((c,i) => ({ ...c, identity: ['主谋','传谣人','平民'][i]! })) };
   const opening = initialPlacementView(initializeDiscussion(pack, legal).state!),
     k = new LiveKnowledge(pack, opening);
   k.update(opening.observations, 1);
   assert.equal(k.snapshot().generated, 0);
-  assert.ok([...generateDomain(pack, opening)].every((c) => !c || c.anniversaryFragment));
-  assert.equal(k.queryConfiguration(config), 'excluded');
+  assert.ok([...generateDomain(pack, opening)].every(c => !c ||
+    Boolean(c.anniversaryFragment) === c.characters.some(p => p.identity === '平民')));
+  assert.ok(initializeDiscussion(pack, { ...legal, anniversaryFragment: undefined }).diagnostics
+    .some(d => d.code === 'missing-anniversary-fragment'));
+  assert.equal(k.queryConfiguration(config), 'possible');
   assert.equal(k.queryConfiguration(legal), 'possible');
 });
 

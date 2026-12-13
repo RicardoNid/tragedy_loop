@@ -3,13 +3,23 @@ import type {
   RulePack,
   IdentityTraits,
   IncidentDefinition,
+  CharacterTraits,
 } from '../../../engine/src/runtime/model.js';
 
-/** Solver 1 declarations for its forward validator and reverse domain builder. */
+/** Shared native configuration semantics, used by setup validation and constraint compilation. */
 export function setupSemantics(module: Module): RulePack['setupRules'] {
   return {
     xSlots: module === 'FS' ? 1 : 2,
     optionalQuota: '暴徒',
+    civilian: '平民',
+    anniversaryConversion: { from: '平民', to: '因果残片' },
+    requirements: [
+      { plot: '灭亡讴歌', incident: '自杀' },
+      { plot: '疯狂的真相', character: '情报商', alternateY: true },
+    ],
+    extraIdentity: [{ plot: '捏造的秘密', unlessIdentity: '密钥', choices: ['杀手', '主谋', '因果残片'] }],
+    oppositeAttributes: [{ plot: '高贵的血族', identities: ['关键人物', '吸血鬼'],
+      groups: [['男性', '少年'], ['女性', '少女']], except: ['局外人'] }],
     attribute: {
       plot: '和我签订契约吧！',
       identity: '关键人物',
@@ -29,6 +39,18 @@ export function setupSemantics(module: Module): RulePack['setupRules'] {
     ],
   };
 }
+export const characterConstruction: Record<string, Pick<CharacterTraits, 'construction' | 'fixedIdentity'>> = {
+  神灵: { construction: { arrival: { parameter: 'enterLoop', maximum: 'loops', timing: 'loop-start', absentAtPreparation: false } } },
+  转校生: { construction: { arrival: { parameter: 'enterDay', maximum: 'days', timing: 'day-start', absentAtPreparation: true } } },
+  仙人: { construction: { parameter: { key: 'x', minimum: 0 } } },
+  模仿犯: { construction: { allocation: 'copy-other' } },
+  局外人: { construction: { allocation: 'outside-selected-pool', forbiddenIdentities: ['平民', '因果残片'], singleFaceOnly: true } },
+  手下: { construction: { initialArea: 'any-board' } },
+  临时工: { fixedIdentity: '平民', construction: { replacement: {
+    character: '临时工？', idSuffix: '_replacement', area: 'city', paranoiaLimit: 3,
+  } } },
+  '临时工？': { construction: { replacementOnly: true } },
+};
 export const identityConstruction: Record<string, Pick<IdentityTraits, 'culpritRequirement'>> = {
   强迫症: { culpritRequirement: 'required' },
   愚者: { culpritRequirement: 'required' },

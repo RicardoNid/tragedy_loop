@@ -1,8 +1,10 @@
 import { lifecycle, characterCounter } from './shared-lifecycle.js';
+import { assignDerivedValue, copyStateValue, readStateValue, projectRelatedState,pickStateFields,derivedStateValue, type IdempotentValue } from './state-copy.js';
 import type { Area, Board, Counter, Counters } from '../../../contracts/src/game.js';
 import {
   BOARDS,
   COUNTERS,
+  canonical,
   type Condition,
   type EngineState,
   type Environment,
@@ -12,11 +14,12 @@ import {
 } from './model.js';
 
 export function ref(value: string, env: Environment): string {
-  return value.startsWith('$') ? (env[value.slice(1)] ?? '') : value;
+  return value.startsWith('$') ? readStateValue(env[value.slice(1)] ?? '') : value;
 }
 export function bind(state: EngineState, env: Environment): Environment {
   const result = { ...env };
   for (const [key, id] of Object.entries(env)) {
+    if(typeof id!=='string')continue;
     const c = state.characters[id];
     if (c) {
       result[`${key}.area`] = c.area;
@@ -40,17 +43,18 @@ export function effective(state: EngineState, target: string, counter: Counter):
   if (!c) return 0;
   return characterCounter(c, counter);
 }
-export function identities(state: EngineState, id: string): string[] {
+export function identities(state: EngineState, id: string, wanted?: ReadonlySet<string>): string[] {
   const c = state.characters[id];
   if (!c) return [];
-  const result = [c.identity];
+  const needs = (identity: string) => !wanted || wanted.has(identity);
+  const result = needs(c.identity) ? [c.identity] : [];
   if (c.identity === lifecycle.borrowed.identity) {
-    if (effective(state, 'school', 'intrigue') >= lifecycle.borrowed.threshold) result.push(lifecycle.borrowed.school);
-    if (effective(state, 'city', 'intrigue') >= lifecycle.borrowed.threshold) result.push(lifecycle.borrowed.city);
+    if (needs(lifecycle.borrowed.school) && effective(state, 'school', 'intrigue') >= lifecycle.borrowed.threshold) result.push(lifecycle.borrowed.school);
+    if (needs(lifecycle.borrowed.city) && effective(state, 'city', 'intrigue') >= lifecycle.borrowed.threshold) result.push(lifecycle.borrowed.city);
   }
-  if (c.identity === '无面者') result.push(state.ex <= 1 ? '传谣人' : '深潜者');
-  if (c.identity === '偏执狂' && state.setup.x.includes('深渊之都的私语')) result.push('关键人物');
-  if (c.identity === '怪杰' && state.day % 3 === 0) result.push('传谣人', '主谋', '杀人狂');
+  if (c.identity === '无面者') { const identity = state.ex <= 1 ? '传谣人' : '深潜者'; if (needs(identity)) result.push(identity); }
+  if (c.identity === '偏执狂' && needs('关键人物') && state.setup.x.includes('深渊之都的私语')) result.push('关键人物');
+  if (c.identity === '怪杰' && state.day % 3 === 0) result.push(...['传谣人', '主谋', '杀人狂'].filter(needs));
   return result;
 }
 export function refusal(
@@ -59,19 +63,24 @@ export function refusal(
   id: string,
 ): 'none' | 'optional' | 'mandatory' {
   const c = state.characters[id];
-  return c ? roleRefusal(pack, state.setup.x, c.identity, c.counters) : 'none';
+  return c ? projectRelatedState(state, { character: pickStateFields(c, ['identity', 'counters']),
+    setup: pickStateFields(state.setup, ['x']) }, 'native-refusal:' + id, ({ character, setup }) =>
+    roleRefusal(pack, () => setup.x, character.identity, character.counters)) : 'none';
 }
-export function roleRefusal(pack: RulePack, x: string[], identity: string, counters: Counters) {
+export function roleRefusal(pack: RulePack, x: readonly string[] | (() => readonly string[]), identity: string, counters: Counters) {
   if (counters.hope > 0) return 'none';
-  if (counters.despair > 0) return x.includes('傀儡之线') ? 'optional' : 'mandatory';
+  const selected = (name: string) => (typeof x === 'function' ? x() : x).includes(name);
+  const puppetOverride = () => !!pack.plots['傀儡之线'] && selected('傀儡之线');
+  if (counters.despair > 0) return puppetOverride() ? 'optional' : 'mandatory';
   if (identity === '纸老虎' && characterCounter(counters, 'paranoia') >= 2) return 'mandatory';
-  if (identity === '密钥' && x.includes('捏造的秘密')) return 'optional';
+  if (identity === '密钥' && selected('捏造的秘密')) return 'optional';
   const mode = pack.identities[identity]?.ignore ?? 'none';
-  return x.includes('傀儡之线') && mode !== 'none' ? 'optional' : mode;
+  return mode !== 'none' && puppetOverride() ? 'optional' : mode;
 }
 export function immortal(pack: RulePack, state: EngineState, id: string): boolean {
   const c = state.characters[id];
-  return !!c && roleImmortal(pack, c.identity, c.counters);
+  return !!c && projectRelatedState(state, pickStateFields(c, ['identity', 'counters']),
+    'native-immortal:' + id, character => roleImmortal(pack, character.identity, character.counters));
 }
 export function roleImmortal(pack: RulePack, identity: string, counters: Counters) {
   if (identity === '纸老虎' && characterCounter(counters, 'paranoia') >= 2) return false;
@@ -127,6 +136,27 @@ export function value(
   if (expression.field === 'paranoiaLimit') return c.character === '仙人' ? 0 : c.paranoiaLimit;
   return c[expression.field];
 }
+// Native conditions are pure predicates. Evaluate inexpensive public operands
+// before identity/history operands; their authored order has no rule meaning.
+function valueReadCost(expression: Value): number {
+  if (expression === null || typeof expression !== 'object') return 0;
+  if ('field' in expression) return expression.field === 'identity' ? 4 : 1;
+  if ('counter' in expression) return 1;
+  if ('count' in expression) return 2 + conditionReadCost(expression.count.where);
+  if ('op' in expression) return Math.max(0, ...expression.args.map(valueReadCost));
+  return 0;
+}
+function conditionReadCost(condition: Condition | undefined): number {
+  if (condition === undefined || typeof condition === 'boolean') return 0;
+  if ('all' in condition || 'any' in condition)
+    return Math.min(Infinity, ...('all' in condition ? condition.all : condition.any).map(conditionReadCost));
+  if ('not' in condition) return conditionReadCost(condition.not);
+  if ('cmp' in condition) return Math.max(valueReadCost(condition.left), valueReadCost(condition.right));
+  return 'attribute' in condition ? 1 : 'incidentOccurred' in condition ? 3 : 4;
+}
+function orderedConditions(conditions: readonly Condition[]) {
+  return [...conditions].sort((a, b) => conditionReadCost(a) - conditionReadCost(b));
+}
 export function test(
   pack: RulePack,
   state: EngineState,
@@ -135,8 +165,8 @@ export function test(
 ): boolean {
   if (condition === undefined) return true;
   if (typeof condition === 'boolean') return condition;
-  if ('all' in condition) return condition.all.every((c) => test(pack, state, c, env));
-  if ('any' in condition) return condition.any.some((c) => test(pack, state, c, env));
+  if ('all' in condition) return orderedConditions(condition.all).every((c) => test(pack, state, c, env));
+  if ('any' in condition) return orderedConditions(condition.any).some((c) => test(pack, state, c, env));
   if ('not' in condition) return !test(pack, state, condition.not, env);
   if ('attribute' in condition)
     return (
@@ -179,6 +209,20 @@ export function incidentThresholdMet(
   x: string[],
   prophetAlive: boolean,
 ) {
+  return limit <= incidentLimitCeiling(pack, name, character, identity, counters, ex, y, x, prophetAlive);
+}
+/** Largest printed paranoia limit that satisfies the native trigger in this state. */
+export function incidentLimitCeiling(
+  pack: RulePack,
+  name: string,
+  character: string,
+  identity: string,
+  counters: Counters,
+  ex: number,
+  y: string,
+  x: string[],
+  prophetAlive: boolean,
+) {
   const definition = pack.incidents[name]!;
   const traits = pack.characters[character]?.incident;
   const counter =
@@ -193,9 +237,9 @@ export function incidentThresholdMet(
     )
       amount += counters.intrigue;
   }
-  const threshold = limit + (definition.thresholdOffset ?? 0) * (traits?.thresholdMultiplier ?? 1);
+  const offset = (definition.thresholdOffset ?? 0) * (traits?.thresholdMultiplier ?? 1);
   const discount = prophetAlive && identity === '平民' && x.includes('灭亡讴歌') ? 1 : 0;
-  return amount >= threshold - discount;
+  return amount - offset + discount;
 }
 export function incidentExGain(pack: RulePack, name: string, character: string) {
   return pack.characters[character]?.incident?.execution === 'cancel'
@@ -219,50 +263,117 @@ export function select(
   state: EngineState,
   selector: Selector,
   env: Environment,
+  eachWhen?: Condition,
 ): string[] {
-  let ids = Object.values(state.characters)
-    .filter(
-      (c) =>
-        selector.kind === 'cards' ||
-        (selector.kind === 'dead' ? c.status === 'dead' : c.status === 'alive'),
-    )
-    .map((c) => c.id);
-  if (selector.kind === 'boards') ids = [...BOARDS];
-  if (selector.kind === 'alive-or-boards') ids.push(...BOARDS);
+  const candidates:{id:string;character:boolean}[]=selector.kind==='boards'?BOARDS.map(id=>({id,character:false})):
+    Object.values(state.characters).map(c=>({id:c.id,character:true}));
+  if (selector.kind === 'alive-or-boards') candidates.push(...BOARDS.map(id=>({id,character:false})));
   if (pack.module === 'HSA' && selector.kind === 'dead')
     for (const board of BOARDS)
-      for (let n = 0; n < boardVictims(pack.module,state.boards[board]); n++) ids.push(`victim:${board}:${n}`);
-  return ids.filter((id) => test(pack, state, selector.where, { ...env, it: id }));
+      for (let n = 0; n < boardVictims(pack.module,state.boards[board]); n++)
+        candidates.push({id:`victim:${board}:${n}`,character:false});
+  // A selector needs membership, not the complete identities of rejected targets.
+  // Include the environment in the native projection: hidden references and
+  // effective areas must stay bound to the same complete candidate.
+  const key=canonical(selector)+(eachWhen===undefined?'':':bound-each-when:'+canonical(eachWhen)),snapshot={state,env};
+  return candidates.filter(({id,character})=>projectRelatedState(state,snapshot,
+    'selector:'+key+':'+character+':'+id,({state,env})=>{
+      if(character&&selector.kind!=='cards'){
+        const status=state.characters[id]!.status;
+        if(selector.kind==='dead'?status!=='dead':status!=='alive')return false;
+      }
+      // Copy bindings without reading unrelated deferred parameters (for example X).
+      const targetEnv=copyStateValue(env);targetEnv.it=id;
+      if(eachWhen!==undefined){
+        // A single inner when is a pure membership condition on the same
+        // settlement snapshot. Keep its rebound it.area/initialArea separate
+        // from the original selector's inherited environment (nested each).
+        return test(pack,state,selector.where,targetEnv)&&test(pack,state,eachWhen,bind(state,targetEnv));
+      }
+      return test(pack,state,selector.where,targetEnv);
+    })).map(candidate=>candidate.id);
 }
-export function recompute(state: EngineState): void {
-  for (const c of Object.values(state.characters)) {
+const identityCharacterFields=['id','character','initialIdentity','identity','status','counters','flags'] as const;
+const identitySetupFields=['module','y','x','characters'] as const;
+const identityFlagFields=['causal-ex'] as const;
+type IdentityCharacter=Omit<Pick<EngineState['characters'][string],typeof identityCharacterFields[number]>,'flags'>&{
+  flags:Partial<Pick<EngineState['characters'][string]['flags'],typeof identityFlagFields[number]>>;
+};
+interface IdentityInput {
+  setup:Pick<EngineState['setup'],typeof identitySetupFields[number]>;
+  characters:Record<string,IdentityCharacter>;
+  ex:number;
+}
+const nativeIdentityResults = Object.freeze({ civilian: '平民', killer: '杀人狂', key: '关键人物', corpse: '丧尸' });
+/** An upper bound on identities from legal setup and native identity writes.
+ * Copying, replacement and resetting retain an already configured identity;
+ * the effect language has no arbitrary identity-assignment operation. */
+export function nativeIdentityRange(pack: RulePack): ReadonlySet<string> {
+  return new Set([
+    ...Object.keys(pack.identities), ...Object.values(nativeIdentityResults),
+    lifecycle.transformation.initial, lifecycle.transformation.effective,
+    ...Object.values(pack.characters).flatMap(character => character.fixedIdentity === undefined ? [] : [character.fixedIdentity]),
+    ...(pack.setupRules.anniversaryConversion ? [pack.setupRules.anniversaryConversion.to] : []),
+    ...(pack.setupRules.civilian ? [pack.setupRules.civilian] : []),
+    ...(pack.setupRules.extraIdentity ?? []).flatMap(rule => rule.choices),
+  ]);
+}
+// With fixed remaining inputs, native identity conversion is idempotent:
+// virus/causal overrides have a fixed result; the corpse conversion maps into
+// an already-stable identity. Explicit identity writes still supply new input.
+const identityFixedPoint: IdempotentValue<IdentityInput, string> = Object.freeze({
+  feedback: (snapshot: IdentityInput) => Object.values(snapshot.characters)[0]!.identity,
+  parameters: (snapshot: IdentityInput) => ({ ...snapshot, characters: Object.fromEntries(
+    Object.entries(snapshot.characters).map(([id, character]) => [id,
+      pickStateFields(character, identityCharacterFields.filter(field => field !== 'identity'))])) }),
+});
+/** The reader and snapshot share this type-checked native input boundary. A new
+ * field read must expand the same field selection rather than invalidate caches silently. */
+export function currentIdentityInput(state:Pick<EngineState,'setup'|'characters'|'ex'>,id:string):IdentityInput {
+  const character=pickStateFields(state.characters[id]!,identityCharacterFields);
+  character.flags=derivedStateValue(pickStateFields(character,['flags']),character,
+    snapshot=>pickStateFields(snapshot.flags,identityFlagFields),'identity-flags');
+  return {setup:pickStateFields(state.setup,identitySetupFields),characters:{[id]:character},ex:state.ex};
+}
+export function currentIdentity(state: IdentityInput, id: string): string {
+    const c = state.characters[id]!;
+    let identity: string;
     if (state.setup.module === 'AHR') {
       const config = state.setup.characters.find((t) => t.id === c.id);
-      c.identity =
+      identity =
         state.ex % 2 === 1 && config?.reverseIdentity ? config.reverseIdentity : c.initialIdentity;
-      if (c.character === '临时工') c.identity = '平民';
+      if (c.character === '临时工') identity = nativeIdentityResults.civilian;
       if (
-        state.setup.x.includes('空想扩大病毒') &&
         state.ex % 2 === 1 &&
-        ['平民', '因果残片'].includes(c.identity) &&
+        ['平民', '因果残片'].includes(identity) &&
         c.status === 'alive' &&
-        COUNTERS.filter((k) => c.counters[k] > 0).length >= 2
+        COUNTERS.filter((k) => c.counters[k] > 0).length >= 2 &&
+        state.setup.x.includes('空想扩大病毒')
       )
-        c.identity = '杀人狂';
-    }
-    if (state.setup.x.includes(lifecycle.transformation.plot) && c.initialIdentity === lifecycle.transformation.initial) {
-      c.identity =
-        c.status === 'alive' && effective(state, c.id, 'paranoia') >= lifecycle.transformation.paranoia
+        identity = nativeIdentityResults.killer;
+    } else identity = c.identity;
+    if (c.initialIdentity === lifecycle.transformation.initial &&
+      (identity!==lifecycle.transformation.initial || (c.status==='alive'&&characterCounter(c.counters,'paranoia')>=lifecycle.transformation.paranoia)) &&
+      state.setup.x.includes(lifecycle.transformation.plot)) {
+      identity =
+        c.status === 'alive' && characterCounter(c.counters, 'paranoia') >= lifecycle.transformation.paranoia
           ? lifecycle.transformation.effective
           : c.initialIdentity;
     }
-    if (state.setup.y === '因果之绊' && c.flags['causal-ex']) c.identity = '关键人物';
+    if (c.flags['causal-ex'] && state.setup.y === '因果之绊') identity = nativeIdentityResults.key;
     if (
-      state.setup.y === '古墓活尸' &&
       c.status === 'dead' &&
-      ['平民', '胆小鬼', '纸老虎'].includes(c.identity)
+      ['平民', '胆小鬼', '纸老虎'].includes(identity) &&
+      state.setup.y === '古墓活尸'
     )
-      c.identity = '丧尸';
+      identity = nativeIdentityResults.corpse;
+    return identity;
+}
+export function recompute(state: EngineState): void {
+  for (const c of Object.values(state.characters)) {
+    const id = c.id;
+    assignDerivedValue(currentIdentityInput(state,id), c, 'identity',
+      snapshot => currentIdentity(snapshot, id),'current-identity:'+id,identityFixedPoint);
   }
   checkSpecialVictory(state);
 }
@@ -282,6 +393,10 @@ export function traitors(state: EngineState): ('p0' | 'p1' | 'p2')[] {
 }
 export function checkSpecialVictory(state: EngineState): void {
   if (!state.ll || state.latchedWinner || state.winner) return;
+  // Neither native victory can fire outside its phase and public count threshold.
+  // Do not read private seats or hidden allegiance before that is possible.
+  if (!(state.phase === 'day-end' && state.ll.died.length >= 5) &&
+      !(state.phase === 'protagonist-abilities' && state.ll.communicated.length >= 6)) return;
   for (const actor of traitors(state)) {
     const role = state.ll.roles[actor];
     if (

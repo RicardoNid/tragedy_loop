@@ -125,6 +125,7 @@ for (const module of ['FS', 'BTX', 'MC', 'MZ'] as const)
             'limited work lost the actual script',
           );
           const actual = exact(live);
+          assert.ok(!Object.keys(live.snapshot().parameters ?? {}).some(key => key.startsWith('incident-qualification:')));
           const key = (s: GameSetup) =>
             canonical({
               ...s,

@@ -1,0 +1,72 @@
+{
+  "id": "AHR-01G",
+  "setup": {
+    "module": "AHR",
+    "anniversary": false,
+    "loops": 3,
+    "days": 4,
+    "captain": "p0",
+    "discussion": "between-loops",
+    "y": "虚幻世界",
+    "x": [
+      "化身博士",
+      "爱丽丝梦游仙境"
+    ],
+    "characters": [
+      {
+        "id": "girlStudent",
+        "character": "女学生",
+        "identity": "爱丽丝"
+      },
+      {
+        "id": "richStudent",
+        "character": "大小姐",
+        "identity": "关键人物",
+        "reverseIdentity": "主谋"
+      },
+      {
+        "id": "classRep",
+        "character": "班长",
+        "identity": "平民"
+      },
+      {
+        "id": "shrineMaiden",
+        "character": "巫女",
+        "identity": "提线木偶"
+      },
+      {
+        "id": "officeWorker",
+        "character": "职员",
+        "identity": "提线木偶"
+      },
+      {
+        "id": "popIdol",
+        "character": "偶像",
+        "identity": "强迫症"
+      },
+      {
+        "id": "partTimer",
+        "character": "临时工",
+        "identity": "主谋"
+      },
+      {
+        "id": "soldier",
+        "character": "军人",
+        "identity": "传谣人",
+        "reverseIdentity": "杀人狂"
+      }
+    ],
+    "incidents": [
+      {
+        "day": 3,
+        "name": "遗言",
+        "culprit": "richStudent"
+      },
+      {
+        "day": 4,
+        "name": "冲动杀人",
+        "culprit": "popIdol"
+      }
+    ]
+  }
+}

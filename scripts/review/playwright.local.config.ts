@@ -7,7 +7,9 @@ export default defineConfig({
   grepInvert: /@http/,
   workers: 1,
   timeout: 60000,
-  reporter: 'list',
+  reporter: process.env.REVIEW_JSON_REPORT
+    ? [['list'], ['json', { outputFile: process.env.REVIEW_JSON_REPORT }]]
+    : 'list',
   outputDir: '../../products/review/local-browser-results',
   use: {
     offline: true,

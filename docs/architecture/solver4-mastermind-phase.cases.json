@@ -1,0 +1,255 @@
+{
+  "schema": "solver4-mastermind-fixtures/1",
+  "phase": "mastermind-abilities",
+  "scenarios": [
+    {
+      "id": "A",
+      "module": "FS",
+      "anniversary": false,
+      "packDigest": "f78e56c4bc9bd17a2f18d05c0ed4d23398168338bf74867e072cb0c9ccad4b08",
+      "loops": 3,
+      "days": 3,
+      "loop": 1,
+      "day": 1,
+      "captain": "p0",
+      "boards": {"hospital":0,"shrine":0,"city":0,"school":0},
+      "territory": null,
+      "streamerTarget": null,
+      "incidents": [],
+      "characters": [
+        {"id":"a","character":"男学生","area":"school","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},
+        {"id":"b","character":"女学生","area":"school","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},
+        {"id":"c","character":"巫女","area":"shrine","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},
+        {"id":"d","character":"职员","area":"city","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}}
+      ],
+      "candidates": [
+        {"id":"A","y":"复仇的火种","x":["流言四起"],"allocation":{"a":"主谋","b":"平民","c":"传谣人","d":"平民"}},
+        {"id":"B","y":"复仇的火种","x":["流言四起"],"allocation":{"a":"平民","b":"主谋","c":"传谣人","d":"平民"}},
+        {"id":"D","y":"复仇的火种","x":["流言四起"],"allocation":{"a":"平民","b":"平民","c":"传谣人","d":"主谋"}}
+      ],
+      "entry": {"sequence":19,"loop":1,"day":1,"phase":"mastermind-abilities","type":"boundary","data":{"phase":"mastermind-abilities","captain":"p0"},"completion":{"scope":"window","loop":1,"day":1,"phase":"card-resolution","interrupted":false}},
+      "cases": [
+        {"id":"A1","historyAfterEntry":[{"sequence":20,"loop":1,"day":1,"phase":"mastermind-abilities","type":"board","data":{"board":"school","intrigue":1},"simultaneousSize":1},{"sequence":21,"loop":1,"day":1,"phase":"protagonist-abilities","type":"boundary","data":{"phase":"protagonist-abilities","captain":"p0"},"completion":{"scope":"window","loop":1,"day":1,"phase":"mastermind-abilities","interrupted":false}}],"expected":{"status":"EXACT","projection":[["A",0,0],["A",1,0],["B",0,0],["B",1,0],["D",1,0]],"paths":[["A",0,0,[[1,"a","brain"]]],["A",1,0,[[1,"plot:流言四起","rumor-intrigue"]]],["B",0,0,[[1,"b","brain"]]],["B",1,0,[[1,"plot:流言四起","rumor-intrigue"]]],["D",1,0,[[1,"plot:流言四起","rumor-intrigue"]]]]}},
+        {"id":"A2","historyAfterEntry":[{"sequence":20,"loop":1,"day":1,"phase":"mastermind-abilities","type":"board","data":{"board":"school","intrigue":1},"simultaneousSize":1},{"sequence":21,"loop":1,"day":1,"phase":"mastermind-abilities","type":"character","data":{"character":"a","area":"school","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":1,"guard":0,"hope":0,"despair":0}},"simultaneousSize":1},{"sequence":22,"loop":1,"day":1,"phase":"protagonist-abilities","type":"boundary","data":{"phase":"protagonist-abilities","captain":"p0"},"completion":{"scope":"window","loop":1,"day":1,"phase":"mastermind-abilities","interrupted":false}}],"expected":{"status":"EXACT","projection":[["A",1,0],["B",1,0]],"paths":[["A",1,0,[[1,"plot:流言四起","rumor-intrigue"],[2,"a","brain"]]],["B",1,0,[[1,"plot:流言四起","rumor-intrigue"],[2,"b","brain"]]]]}},
+        {"id":"A3","historyAfterEntry":[{"sequence":20,"loop":1,"day":1,"phase":"mastermind-abilities","type":"board","data":{"board":"school","intrigue":1},"simultaneousSize":1},{"sequence":21,"loop":1,"day":1,"phase":"mastermind-abilities","type":"character","data":{"character":"a","area":"school","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":1,"guard":0,"hope":0,"despair":0}},"simultaneousSize":1},{"sequence":22,"loop":1,"day":1,"phase":"mastermind-abilities","type":"character","data":{"character":"b","area":"school","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":1,"guard":0,"hope":0,"despair":0}},"simultaneousSize":1},{"sequence":23,"loop":1,"day":1,"phase":"protagonist-abilities","type":"boundary","data":{"phase":"protagonist-abilities","captain":"p0"},"completion":{"scope":"window","loop":1,"day":1,"phase":"mastermind-abilities","interrupted":false}}],"expected":{"status":"NO_SOLUTION","projection":[],"firstEmpty":"G3"}},
+        {"id":"A4","historyAfterEntry":[{"sequence":20,"loop":1,"day":1,"phase":"mastermind-abilities","type":"board","data":{"board":"school","intrigue":1},"simultaneousGroup":20,"simultaneousSize":2},{"sequence":21,"loop":1,"day":1,"phase":"mastermind-abilities","type":"character","data":{"character":"a","area":"school","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":1,"guard":0,"hope":0,"despair":0}},"simultaneousGroup":20,"simultaneousSize":2},{"sequence":22,"loop":1,"day":1,"phase":"protagonist-abilities","type":"boundary","data":{"phase":"protagonist-abilities","captain":"p0"},"completion":{"scope":"window","loop":1,"day":1,"phase":"mastermind-abilities","interrupted":false}}],"expected":{"status":"NO_SOLUTION","projection":[],"firstEmpty":"G1"}},
+        {"id":"A5","historyAfterEntry":[{"sequence":20,"loop":1,"day":1,"phase":"protagonist-abilities","type":"boundary","data":{"phase":"protagonist-abilities","captain":"p0"},"completion":{"scope":"window","loop":1,"day":1,"phase":"mastermind-abilities","interrupted":false}}],"expected":{"status":"EXACT","projection":[["A",0,0],["B",0,0],["D",0,0]],"paths":[["A",0,0,[]],["B",0,0,[]],["D",0,0,[]]]}},
+        {"id":"A6","historyAfterEntry":[{"sequence":20,"loop":1,"day":1,"phase":"mastermind-abilities","type":"board","data":{"board":"school","intrigue":1},"simultaneousSize":1}],"expected":{"status":"OPEN","committedGroups":1,"retainedEntryIds":["A","B","D"]}},
+        {"id":"A7","historyAfterEntry":[{"sequence":21,"loop":1,"day":1,"phase":"protagonist-abilities","type":"boundary","data":{"phase":"protagonist-abilities","captain":"p0"},"completion":{"scope":"window","loop":1,"day":1,"phase":"mastermind-abilities","interrupted":false}}],"expected":{"status":"INVALID_INPUT","reason":"SEQUENCE_GAP"}}
+      ]
+    },
+    {
+      "id": "B",
+      "module": "BTX",
+      "anniversary": false,
+      "packDigest": "c345aa53446f835b0bf9b4319ee33a1d57a37b183e11e63c23c2f4e895e3354e",
+      "loops": 3,
+      "days": 3,
+      "loop": 1,
+      "day": 1,
+      "captain": "p0",
+      "boards": {"hospital":0,"shrine":0,"city":0,"school":1},
+      "territory": null,
+      "streamerTarget": null,
+      "incidents": [],
+      "characters": [
+        {"id":"a","character":"男学生","area":"school","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},
+        {"id":"b","character":"女学生","area":"school","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},
+        {"id":"c","character":"巫女","area":"shrine","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},
+        {"id":"d","character":"职员","area":"city","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}}
+      ],
+      "candidates": [
+        {"id":"F","y":"和我签订契约吧！","x":["流言四起","未知因子Χ"],"allocation":{"a":"不安定因子","b":"关键人物","c":"传谣人","d":"平民"}}
+      ],
+      "entry": {"sequence":20,"loop":1,"day":1,"phase":"mastermind-abilities","type":"boundary","data":{"phase":"mastermind-abilities","captain":"p0"},"completion":{"scope":"window","loop":1,"day":1,"phase":"card-resolution","interrupted":false}},
+      "cases": [
+        {"id":"B1","historyAfterEntry":[{"sequence":21,"loop":1,"day":1,"phase":"mastermind-abilities","type":"board","data":{"board":"school","intrigue":2},"simultaneousSize":1},{"sequence":22,"loop":1,"day":1,"phase":"mastermind-abilities","type":"character","data":{"character":"b","area":"school","status":"alive","counters":{"goodwill":0,"paranoia":1,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousSize":1},{"sequence":23,"loop":1,"day":1,"phase":"protagonist-abilities","type":"boundary","data":{"phase":"protagonist-abilities","captain":"p0"},"completion":{"scope":"window","loop":1,"day":1,"phase":"mastermind-abilities","interrupted":false}}],"expected":{"status":"EXACT","projection":[["F",1,0]],"paths":[["F",1,0,[[1,"plot:流言四起","rumor-intrigue"],[2,"a","gossip"]]]]}},
+        {"id":"B2","historyAfterEntry":[{"sequence":21,"loop":1,"day":1,"phase":"mastermind-abilities","type":"character","data":{"character":"b","area":"school","status":"alive","counters":{"goodwill":0,"paranoia":1,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousSize":1},{"sequence":22,"loop":1,"day":1,"phase":"mastermind-abilities","type":"board","data":{"board":"school","intrigue":2},"simultaneousSize":1},{"sequence":23,"loop":1,"day":1,"phase":"protagonist-abilities","type":"boundary","data":{"phase":"protagonist-abilities","captain":"p0"},"completion":{"scope":"window","loop":1,"day":1,"phase":"mastermind-abilities","interrupted":false}}],"expected":{"status":"NO_SOLUTION","projection":[],"firstEmpty":"G1"}},
+        {"id":"B3","historyAfterEntry":[{"sequence":21,"loop":1,"day":1,"phase":"mastermind-abilities","type":"board","data":{"board":"school","intrigue":2},"simultaneousSize":1},{"sequence":22,"loop":1,"day":1,"phase":"mastermind-abilities","type":"character","data":{"character":"b","area":"school","status":"alive","counters":{"goodwill":0,"paranoia":1,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousSize":1},{"sequence":23,"loop":1,"day":1,"phase":"mastermind-abilities","type":"character","data":{"character":"a","area":"school","status":"alive","counters":{"goodwill":0,"paranoia":1,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousSize":1},{"sequence":24,"loop":1,"day":1,"phase":"protagonist-abilities","type":"boundary","data":{"phase":"protagonist-abilities","captain":"p0"},"completion":{"scope":"window","loop":1,"day":1,"phase":"mastermind-abilities","interrupted":false}}],"expected":{"status":"NO_SOLUTION","projection":[],"firstEmpty":"G3"}}
+      ]
+    },
+    {
+      "id": "C",
+      "module": "BTX",
+      "anniversary": true,
+      "packDigest": "6abebc01f93413da3c155644380a127071f1e78f9102635cb37ff59ad9d7b7a2",
+      "loops": 3,
+      "days": 3,
+      "loop": 1,
+      "day": 1,
+      "captain": "p0",
+      "boards": {"hospital":0,"shrine":0,"city":0,"school":1},
+      "territory": null,
+      "streamerTarget": null,
+      "incidents": [],
+      "characters": [
+        {"id":"a","character":"男学生","area":"school","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},
+        {"id":"b","character":"女学生","area":"school","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},
+        {"id":"c","character":"巫女","area":"shrine","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},
+        {"id":"d","character":"职员","area":"city","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}}
+      ],
+      "candidates": [
+        {"id":"F","y":"和我签订契约吧！","x":["流言四起","未知因子Χ"],"allocation":{"a":"不安定因子","b":"关键人物","c":"传谣人","d":"平民"},"anniversaryFragment":"d"}
+      ],
+      "entry": {"sequence":20,"loop":1,"day":1,"phase":"mastermind-abilities","type":"boundary","data":{"phase":"mastermind-abilities","captain":"p0"},"completion":{"scope":"window","loop":1,"day":1,"phase":"card-resolution","interrupted":false}},
+      "cases": [
+        {"id":"C1","historyAfterEntry":[{"sequence":21,"loop":1,"day":1,"phase":"mastermind-abilities","type":"board","data":{"board":"school","intrigue":2},"simultaneousSize":1},{"sequence":22,"loop":1,"day":1,"phase":"mastermind-abilities","type":"character","data":{"character":"b","area":"school","status":"alive","counters":{"goodwill":0,"paranoia":1,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousSize":1},{"sequence":23,"loop":1,"day":1,"phase":"protagonist-abilities","type":"boundary","data":{"phase":"protagonist-abilities","captain":"p0"},"completion":{"scope":"window","loop":1,"day":1,"phase":"mastermind-abilities","interrupted":false}}],"expected":{"status":"EXACT","projection":[["F",1,0]],"paths":[["F",1,0,[[1,"plot:流言四起","rumor-intrigue"],[2,"a","gossip"]]]]}},
+        {"id":"C2","historyAfterEntry":[{"sequence":21,"loop":1,"day":1,"phase":"mastermind-abilities","type":"character","data":{"character":"b","area":"school","status":"alive","counters":{"goodwill":0,"paranoia":1,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousSize":1},{"sequence":22,"loop":1,"day":1,"phase":"mastermind-abilities","type":"board","data":{"board":"school","intrigue":2},"simultaneousSize":1},{"sequence":23,"loop":1,"day":1,"phase":"protagonist-abilities","type":"boundary","data":{"phase":"protagonist-abilities","captain":"p0"},"completion":{"scope":"window","loop":1,"day":1,"phase":"mastermind-abilities","interrupted":false}}],"expected":{"status":"NO_SOLUTION","projection":[],"firstEmpty":"G1"}},
+        {"id":"C3","historyAfterEntry":[{"sequence":21,"loop":1,"day":1,"phase":"mastermind-abilities","type":"board","data":{"board":"school","intrigue":2},"simultaneousSize":1},{"sequence":22,"loop":1,"day":1,"phase":"mastermind-abilities","type":"character","data":{"character":"b","area":"school","status":"alive","counters":{"goodwill":0,"paranoia":1,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousSize":1},{"sequence":23,"loop":1,"day":1,"phase":"mastermind-abilities","type":"character","data":{"character":"a","area":"school","status":"alive","counters":{"goodwill":0,"paranoia":1,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousSize":1},{"sequence":24,"loop":1,"day":1,"phase":"protagonist-abilities","type":"boundary","data":{"phase":"protagonist-abilities","captain":"p0"},"completion":{"scope":"window","loop":1,"day":1,"phase":"mastermind-abilities","interrupted":false}}],"expected":{"status":"NO_SOLUTION","projection":[],"firstEmpty":"G3"}}
+      ]
+    },
+    {
+      "id": "D",
+      "module": "FS",
+      "anniversary": false,
+      "packDigest": "f78e56c4bc9bd17a2f18d05c0ed4d23398168338bf74867e072cb0c9ccad4b08",
+      "loops": 3,
+      "days": 3,
+      "loop": 1,
+      "day": 2,
+      "captain": "p1",
+      "boards": {"hospital":0,"shrine":0,"city":0,"school":3},
+      "territory": null,
+      "streamerTarget": null,
+      "incidents": [],
+      "characters": [
+        {"id":"a","character":"男学生","area":"school","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},
+        {"id":"b","character":"女学生","area":"school","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},
+        {"id":"c","character":"巫女","area":"shrine","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},
+        {"id":"d","character":"职员","area":"city","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}}
+      ],
+      "candidates": [
+        {"id":"M","y":"复仇的火种","x":["流言四起"],"allocation":{"a":"主谋","b":"平民","c":"传谣人","d":"平民"}}
+      ],
+      "entry": {"sequence":41,"loop":1,"day":2,"phase":"mastermind-abilities","type":"boundary","data":{"phase":"mastermind-abilities","captain":"p1"},"completion":{"scope":"window","loop":1,"day":2,"phase":"card-resolution","interrupted":false}},
+      "cases": [
+        {"id":"D1","historyAfterEntry":[{"sequence":42,"loop":1,"day":2,"phase":"protagonist-abilities","type":"boundary","data":{"phase":"protagonist-abilities","captain":"p1"},"completion":{"scope":"window","loop":1,"day":2,"phase":"mastermind-abilities","interrupted":false}}],"expected":{"status":"EXACT","projection":[["M",0,0],["M",1,0]],"paths":[["M",0,0,[[0,"a","brain"]]],["M",0,0,[]],["M",1,0,[[0,"a","brain"],[0,"plot:流言四起","rumor-intrigue"]]],["M",1,0,[[0,"plot:流言四起","rumor-intrigue"],[0,"a","brain"]]],["M",1,0,[[0,"plot:流言四起","rumor-intrigue"]]]]}},
+        {"id":"D2","historyAfterEntry":[{"sequence":42,"loop":1,"day":2,"phase":"mastermind-abilities","type":"character","data":{"character":"a","area":"school","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":1,"guard":0,"hope":0,"despair":0}},"simultaneousSize":1},{"sequence":43,"loop":1,"day":2,"phase":"protagonist-abilities","type":"boundary","data":{"phase":"protagonist-abilities","captain":"p1"},"completion":{"scope":"window","loop":1,"day":2,"phase":"mastermind-abilities","interrupted":false}}],"expected":{"status":"EXACT","projection":[["M",0,0],["M",1,0]],"paths":[["M",0,0,[[1,"a","brain"]]],["M",1,0,[[0,"plot:流言四起","rumor-intrigue"],[1,"a","brain"]]],["M",1,0,[[1,"a","brain"],[0,"plot:流言四起","rumor-intrigue"]]]]}},
+        {"id":"D3","historyAfterEntry":[{"sequence":42,"loop":1,"day":2,"phase":"mastermind-abilities","type":"board","data":{"board":"shrine","intrigue":1},"simultaneousSize":1},{"sequence":43,"loop":1,"day":2,"phase":"protagonist-abilities","type":"boundary","data":{"phase":"protagonist-abilities","captain":"p1"},"completion":{"scope":"window","loop":1,"day":2,"phase":"mastermind-abilities","interrupted":false}}],"expected":{"status":"EXACT","projection":[["M",1,0]],"paths":[["M",1,0,[[0,"a","brain"],[1,"plot:流言四起","rumor-intrigue"]]],["M",1,0,[[1,"plot:流言四起","rumor-intrigue"],[0,"a","brain"]]],["M",1,0,[[1,"plot:流言四起","rumor-intrigue"]]]]}}
+      ]
+    },
+    {
+      "id": "E",
+      "module": "FS",
+      "anniversary": true,
+      "packDigest": "91ba9184300cc38ffc2c3c461ea9868aacac0d9be567d1ce04499ec1d3aa8cf4",
+      "loops": 3,
+      "days": 3,
+      "loop": 1,
+      "day": 1,
+      "captain": "p0",
+      "boards": {"hospital":0,"shrine":0,"city":0,"school":0},
+      "territory": null,
+      "streamerTarget": null,
+      "incidents": [],
+      "characters": [
+        {"id":"a","character":"医生","area":"hospital","status":"alive","counters":{"goodwill":2,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},
+        {"id":"b","character":"住院患者","area":"hospital","status":"alive","counters":{"goodwill":0,"paranoia":1,"intrigue":0,"guard":0,"hope":0,"despair":0}},
+        {"id":"c","character":"上位存在","area":"hospital","status":"alive","counters":{"goodwill":1,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},
+        {"id":"d","character":"巫女","area":"shrine","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}}
+      ],
+      "candidates": [
+        {"id":"H","y":"复仇的火种","x":["流言四起"],"allocation":{"a":"平民","b":"平民","c":"主谋","d":"传谣人"},"anniversaryFragment":"b"}
+      ],
+      "entry": {"sequence":23,"loop":1,"day":1,"phase":"mastermind-abilities","type":"boundary","data":{"phase":"mastermind-abilities","captain":"p0"},"completion":{"scope":"window","loop":1,"day":1,"phase":"card-resolution","interrupted":false}},
+      "cases": [
+        {"id":"E1","historyAfterEntry":[{"sequence":24,"loop":1,"day":1,"phase":"mastermind-abilities","type":"character","data":{"character":"a","area":"hospital","status":"alive","counters":{"goodwill":2,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":1}},"simultaneousSize":1},{"sequence":25,"loop":1,"day":1,"phase":"mastermind-abilities","type":"character","data":{"character":"b","area":"hospital","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousSize":1},{"sequence":26,"loop":1,"day":1,"phase":"protagonist-abilities","type":"boundary","data":{"phase":"protagonist-abilities","captain":"p0"},"completion":{"scope":"window","loop":1,"day":1,"phase":"mastermind-abilities","interrupted":false}}],"expected":{"status":"EXACT","projection":[["H",0,1]],"paths":[["H",0,1,[[1,"c","higher-being"],[2,"a","doctor-counter"]]]]}},
+        {"id":"E2","historyAfterEntry":[{"sequence":24,"loop":1,"day":1,"phase":"mastermind-abilities","type":"character","data":{"character":"b","area":"hospital","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousSize":1},{"sequence":25,"loop":1,"day":1,"phase":"mastermind-abilities","type":"character","data":{"character":"a","area":"hospital","status":"alive","counters":{"goodwill":2,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":1}},"simultaneousSize":1},{"sequence":26,"loop":1,"day":1,"phase":"protagonist-abilities","type":"boundary","data":{"phase":"protagonist-abilities","captain":"p0"},"completion":{"scope":"window","loop":1,"day":1,"phase":"mastermind-abilities","interrupted":false}}],"expected":{"status":"NO_SOLUTION","projection":[],"firstEmpty":"G1"}},
+        {"id":"E3","historyAfterEntry":[{"sequence":24,"loop":1,"day":1,"phase":"mastermind-abilities","type":"character","data":{"character":"a","area":"hospital","status":"alive","counters":{"goodwill":2,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":1}},"simultaneousSize":1},{"sequence":25,"loop":1,"day":1,"phase":"mastermind-abilities","type":"character","data":{"character":"a","area":"hospital","status":"alive","counters":{"goodwill":2,"paranoia":0,"intrigue":0,"guard":0,"hope":1,"despair":1}},"simultaneousSize":1},{"sequence":26,"loop":1,"day":1,"phase":"protagonist-abilities","type":"boundary","data":{"phase":"protagonist-abilities","captain":"p0"},"completion":{"scope":"window","loop":1,"day":1,"phase":"mastermind-abilities","interrupted":false}}],"expected":{"status":"NO_SOLUTION","projection":[],"firstEmpty":"G2"}}
+      ]
+    },
+    {
+      "id": "F",
+      "module": "FS",
+      "anniversary": false,
+      "packDigest": "f78e56c4bc9bd17a2f18d05c0ed4d23398168338bf74867e072cb0c9ccad4b08",
+      "loops": 3,
+      "days": 3,
+      "loop": 1,
+      "day": 1,
+      "captain": "p0",
+      "boards": {"hospital":0,"shrine":0,"city":0,"school":0},
+      "territory": "school",
+      "streamerTarget": null,
+      "incidents": [],
+      "characters": [
+        {"id":"a","character":"男学生","area":"school","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},
+        {"id":"b","character":"女学生","area":"school","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},
+        {"id":"c","character":"巫女","area":"shrine","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},
+        {"id":"d","character":"大人物","area":"city","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}}
+      ],
+      "candidates": [
+        {"id":"V","y":"复仇的火种","x":["流言四起"],"allocation":{"a":"平民","b":"平民","c":"传谣人","d":"主谋"}}
+      ],
+      "entry": {"sequence":20,"loop":1,"day":1,"phase":"mastermind-abilities","type":"boundary","data":{"phase":"mastermind-abilities","captain":"p0"},"completion":{"scope":"window","loop":1,"day":1,"phase":"card-resolution","interrupted":false}},
+      "cases": [
+        {"id":"F1","historyAfterEntry":[{"sequence":21,"loop":1,"day":1,"phase":"mastermind-abilities","type":"character","data":{"character":"a","area":"school","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":1,"guard":0,"hope":0,"despair":0}},"simultaneousSize":1},{"sequence":22,"loop":1,"day":1,"phase":"protagonist-abilities","type":"boundary","data":{"phase":"protagonist-abilities","captain":"p0"},"completion":{"scope":"window","loop":1,"day":1,"phase":"mastermind-abilities","interrupted":false}}],"expected":{"status":"EXACT","projection":[["V",0,0]],"paths":[["V",0,0,[[1,"d","brain"]]]]}},
+        {"id":"F2","historyAfterEntry":[{"sequence":21,"loop":1,"day":1,"phase":"mastermind-abilities","type":"character","data":{"character":"a","area":"school","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":1,"guard":0,"hope":0,"despair":0}},"simultaneousSize":1},{"sequence":22,"loop":1,"day":1,"phase":"mastermind-abilities","type":"character","data":{"character":"d","area":"city","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":1,"guard":0,"hope":0,"despair":0}},"simultaneousSize":1},{"sequence":23,"loop":1,"day":1,"phase":"protagonist-abilities","type":"boundary","data":{"phase":"protagonist-abilities","captain":"p0"},"completion":{"scope":"window","loop":1,"day":1,"phase":"mastermind-abilities","interrupted":false}}],"expected":{"status":"NO_SOLUTION","projection":[],"firstEmpty":"G2"}},
+        {"id":"F3","historyAfterEntry":[{"sequence":21,"loop":1,"day":1,"phase":"mastermind-abilities","type":"character","data":{"character":"c","area":"shrine","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":1,"guard":0,"hope":0,"despair":0}},"simultaneousSize":1},{"sequence":22,"loop":1,"day":1,"phase":"protagonist-abilities","type":"boundary","data":{"phase":"protagonist-abilities","captain":"p0"},"completion":{"scope":"window","loop":1,"day":1,"phase":"mastermind-abilities","interrupted":false}}],"expected":{"status":"NO_SOLUTION","projection":[],"firstEmpty":"G1"}}
+      ]
+    },
+    {
+      "id": "U",
+      "module": "FS",
+      "anniversary": false,
+      "packDigest": "f78e56c4bc9bd17a2f18d05c0ed4d23398168338bf74867e072cb0c9ccad4b08",
+      "loops": 3,
+      "days": 3,
+      "loop": 1,
+      "day": 2,
+      "captain": "p1",
+      "boards": {"hospital":0,"shrine":0,"city":0,"school":0},
+      "territory": null,
+      "streamerTarget": "a",
+      "incidents": [{"day":1,"name":"自杀","culprit":"b"}],
+      "characters": [
+        {"id":"a","character":"男学生","area":"school","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},
+        {"id":"b","character":"大小姐","area":"school","status":"dead","counters":{"goodwill":0,"paranoia":1,"intrigue":0,"guard":0,"hope":0,"despair":0}},
+        {"id":"c","character":"巫女","area":"shrine","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},
+        {"id":"d","character":"UP主","area":"far","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}}
+      ],
+      "candidates": [
+        {"id":"V","y":"复仇的火种","x":["流言四起"],"allocation":{"a":"平民","b":"平民","c":"传谣人","d":"主谋"}}
+      ],
+      "entry": {"sequence":44,"loop":1,"day":2,"phase":"mastermind-abilities","type":"boundary","data":{"phase":"mastermind-abilities","captain":"p1"},"completion":{"scope":"window","loop":1,"day":2,"phase":"card-resolution","interrupted":false}},
+      "cases": [
+        {"id":"U1","historyAfterEntry":[{"sequence":45,"loop":1,"day":2,"phase":"mastermind-abilities","type":"character","data":{"character":"a","area":"school","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":1,"guard":0,"hope":0,"despair":0}},"simultaneousSize":1},{"sequence":46,"loop":1,"day":2,"phase":"protagonist-abilities","type":"boundary","data":{"phase":"protagonist-abilities","captain":"p1"},"completion":{"scope":"window","loop":1,"day":2,"phase":"mastermind-abilities","interrupted":false}}],"expected":{"status":"EXACT","projection":[["V",0,0]],"paths":[["V",0,0,[[1,"d","brain"]]]]}},
+        {"id":"U2","historyAfterEntry":[{"sequence":45,"loop":1,"day":2,"phase":"mastermind-abilities","type":"character","data":{"character":"a","area":"school","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":1,"guard":0,"hope":0,"despair":0}},"simultaneousSize":1},{"sequence":46,"loop":1,"day":2,"phase":"mastermind-abilities","type":"character","data":{"character":"d","area":"far","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":1,"guard":0,"hope":0,"despair":0}},"simultaneousSize":1},{"sequence":47,"loop":1,"day":2,"phase":"protagonist-abilities","type":"boundary","data":{"phase":"protagonist-abilities","captain":"p1"},"completion":{"scope":"window","loop":1,"day":2,"phase":"mastermind-abilities","interrupted":false}}],"expected":{"status":"NO_SOLUTION","projection":[],"firstEmpty":"G2"}},
+        {"id":"U3","historyAfterEntry":[{"sequence":45,"loop":1,"day":2,"phase":"mastermind-abilities","type":"character","data":{"character":"c","area":"shrine","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":1,"guard":0,"hope":0,"despair":0}},"simultaneousSize":1},{"sequence":46,"loop":1,"day":2,"phase":"protagonist-abilities","type":"boundary","data":{"phase":"protagonist-abilities","captain":"p1"},"completion":{"scope":"window","loop":1,"day":2,"phase":"mastermind-abilities","interrupted":false}}],"expected":{"status":"NO_SOLUTION","projection":[],"firstEmpty":"G1"}}
+      ]
+    },
+    {
+      "id": "T",
+      "module": "FS",
+      "anniversary": false,
+      "packDigest": "f78e56c4bc9bd17a2f18d05c0ed4d23398168338bf74867e072cb0c9ccad4b08",
+      "loops": 3,
+      "days": 3,
+      "loop": 1,
+      "day": 1,
+      "captain": "p0",
+      "boards": {"hospital":0,"shrine":0,"city":0,"school":0},
+      "territory": null,
+      "streamerTarget": null,
+      "incidents": [],
+      "characters": [
+        {"id":"a","character":"御神木","area":"shrine","status":"alive","counters":{"goodwill":1,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},
+        {"id":"b","character":"巫女","area":"shrine","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},
+        {"id":"c","character":"女学生","area":"school","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},
+        {"id":"d","character":"男学生","area":"school","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}}
+      ],
+      "candidates": [
+        {"id":"N","y":"复仇的火种","x":["流言四起"],"allocation":{"a":"平民","b":"平民","c":"传谣人","d":"主谋"}},
+        {"id":"T","y":"复仇的火种","x":["流言四起"],"allocation":{"a":"主谋","b":"平民","c":"传谣人","d":"平民"}}
+      ],
+      "entry": {"sequence":20,"loop":1,"day":1,"phase":"mastermind-abilities","type":"boundary","data":{"phase":"mastermind-abilities","captain":"p0"},"completion":{"scope":"window","loop":1,"day":1,"phase":"card-resolution","interrupted":false}},
+      "cases": [
+        {"id":"T1","historyAfterEntry":[{"sequence":21,"loop":1,"day":1,"phase":"mastermind-abilities","type":"character","data":{"character":"a","area":"shrine","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousGroup":21,"simultaneousSize":2},{"sequence":22,"loop":1,"day":1,"phase":"mastermind-abilities","type":"character","data":{"character":"b","area":"shrine","status":"alive","counters":{"goodwill":1,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousGroup":21,"simultaneousSize":2},{"sequence":23,"loop":1,"day":1,"phase":"protagonist-abilities","type":"boundary","data":{"phase":"protagonist-abilities","captain":"p0"},"completion":{"scope":"window","loop":1,"day":1,"phase":"mastermind-abilities","interrupted":false}}],"expected":{"status":"EXACT","projection":[["T",0,0]],"paths":[["T",0,0,[[1,"a","sacred-tree"]]]]}},
+        {"id":"T2","historyAfterEntry":[{"sequence":21,"loop":1,"day":1,"phase":"protagonist-abilities","type":"boundary","data":{"phase":"protagonist-abilities","captain":"p0"},"completion":{"scope":"window","loop":1,"day":1,"phase":"mastermind-abilities","interrupted":false}}],"expected":{"status":"RULE_GAP","ruleProjection":[["N",0,0]],"engineProjection":[["N",0,0],["T",0,0]],"rulePaths":[["N",0,0,[]]],"enginePaths":[["N",0,0,[]],["T",0,0,[[0,"a","sacred-tree"]]]],"reason":"TREE_ABSENT_COUNTER"}},
+        {"id":"T3","historyAfterEntry":[{"sequence":21,"loop":1,"day":1,"phase":"mastermind-abilities","type":"character","data":{"character":"a","area":"shrine","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousSize":1},{"sequence":22,"loop":1,"day":1,"phase":"mastermind-abilities","type":"character","data":{"character":"b","area":"shrine","status":"alive","counters":{"goodwill":1,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousSize":1},{"sequence":23,"loop":1,"day":1,"phase":"protagonist-abilities","type":"boundary","data":{"phase":"protagonist-abilities","captain":"p0"},"completion":{"scope":"window","loop":1,"day":1,"phase":"mastermind-abilities","interrupted":false}}],"expected":{"status":"NO_SOLUTION","projection":[],"firstEmpty":"G1"}},
+        {"id":"T4","historyAfterEntry":[{"sequence":21,"loop":1,"day":1,"phase":"mastermind-abilities","type":"character","data":{"character":"a","area":"shrine","status":"alive","counters":{"goodwill":0,"paranoia":0,"intrigue":0,"guard":0,"hope":0,"despair":0}},"simultaneousGroup":21,"simultaneousSize":2}],"expected":{"status":"PARTIAL_GROUP","committedGroups":0,"retainedEntryIds":["N","T"]}},
+        {"id":"T5","historyAfterEntry":[],"expected":{"status":"OPEN","committedGroups":0,"retainedEntryIds":["N","T"]}}
+      ]
+    }
+  ]
+}
